@@ -11,7 +11,10 @@ export default defineNuxtConfig({
 
   nitro: {
     externals: {
-      inline: ['better-sqlite3'],
+      inline: [],
+    },
+    rollupConfig: {
+      external: ['better-sqlite3'],
     },
   },
 })

@@ -1,5 +1,5 @@
-import { db } from '../../database'
-import { songs, audioFiles, artists, albums } from '../../database/schema'
+import { db } from '../database'
+import { songs, audioFiles } from '../database/schema'
 
 export default defineEventHandler(async () => {
   const results = db.select({

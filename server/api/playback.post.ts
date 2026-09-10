@@ -1,5 +1,5 @@
-import { db } from '../../database'
-import { playbackState } from '../../database/schema'
+import { db } from '../database'
+import { playbackState } from '../database/schema'
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)

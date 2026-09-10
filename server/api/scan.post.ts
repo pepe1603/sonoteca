@@ -1,6 +1,6 @@
-import { db } from '../../database'
-import { libraryFolders } from '../../database/schema'
-import { scanFolder } from '../../services/scanner'
+import { db } from '../database'
+import { libraryFolders } from '../database/schema'
+import { scanFolder } from '../services/scanner'
 import { nanoid } from 'nanoid'
 
 export default defineEventHandler(async (event) => {
