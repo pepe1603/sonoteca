@@ -1,7 +1,5 @@
-import { db } from '../database'
-import { libraryFolders } from '../database/schema'
+import { libraryFolderRepository } from '../repositories'
 import { scanFolder } from '../services/scanner'
-import { nanoid } from 'nanoid'
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
@@ -14,34 +12,11 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const existingFolder = db.select()
-    .from(libraryFolders)
-    .where((libraryFolders) => libraryFolders.path === path)
-    .get()
-
-  let folderId: string
-  if (existingFolder) {
-    folderId = existingFolder.id
-    db.update(libraryFolders)
-      .set({ lastScannedAt: new Date(), updatedAt: new Date() })
-      .where((libraryFolders) => libraryFolders.id === folderId)
-      .run()
-  } else {
-    folderId = nanoid()
-    db.insert(libraryFolders).values({
-      id: folderId,
-      path,
-      name: name || path,
-      lastScannedAt: new Date(),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    }).run()
-  }
-
+  const folder = libraryFolderRepository.registerFolder(path, name)
   const result = await scanFolder(path)
 
   return {
-    folderId,
+    folderId: folder.id,
     ...result,
   }
 })

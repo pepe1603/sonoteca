@@ -1,0 +1,8 @@
+export * as artistRepository from './artist.repository'
+export * as albumRepository from './album.repository'
+export * as genreRepository from './genre.repository'
+export * as songRepository from './song.repository'
+export * as audioFileRepository from './audio-file.repository'
+export * as libraryFolderRepository from './library-folder.repository'
+export * as playbackRepository from './playback.repository'
+export * as playlistRepository from './playlist.repository'

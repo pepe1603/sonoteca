@@ -19,6 +19,9 @@ export async function extractMetadata(filePath: string): Promise<ExtractedAudioM
     sampleRate: metadata.format.sampleRate ? Math.round(metadata.format.sampleRate) : undefined,
     bitDepth: metadata.format.bitsPerSample || undefined,
     channels: metadata.format.numberOfChannels || undefined,
+    composer: metadata.common.composer?.[0] || undefined,
+    comment: metadata.common.comment?.join('; ') || undefined,
+    bpm: metadata.common.bpm || undefined,
     artwork: metadata.common.picture?.[0]?.data || undefined,
   }
 }

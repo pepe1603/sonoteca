@@ -12,7 +12,6 @@ export const songs = sqliteTable('songs', {
   trackNumber: integer('track_number'),
   discNumber: integer('disc_number'),
   year: integer('year'),
-  genre: text('genre'),
   composer: text('composer'),
   comment: text('comment'),
   bpm: integer('bpm'),

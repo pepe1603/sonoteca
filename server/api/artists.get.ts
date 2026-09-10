@@ -1,7 +1,5 @@
-import { db } from '../database'
-import { artists } from '../database/schema'
+import { artistRepository } from '../repositories'
 
 export default defineEventHandler(async () => {
-  const results = db.select().from(artists).all()
-  return results
+  return artistRepository.listArtists()
 })

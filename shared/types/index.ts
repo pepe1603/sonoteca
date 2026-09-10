@@ -1,5 +1,11 @@
 export type AudioFormat = 'flac' | 'mp3' | 'm4a'
 
+export const AUDIO_MIME_TYPES: Record<AudioFormat, string> = {
+  flac: 'audio/flac',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+}
+
 export type ArtistRole = 'primary' | 'featured' | 'remixer' | 'composer'
 
 export type RepeatMode = 'off' | 'one' | 'all'
@@ -19,5 +25,8 @@ export interface ExtractedAudioMetadata {
   sampleRate?: number
   bitDepth?: number
   channels?: number
+  composer?: string
+  comment?: string
+  bpm?: number
   artwork?: Buffer
 }

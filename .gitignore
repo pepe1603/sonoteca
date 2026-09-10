@@ -26,3 +26,6 @@ logs
 # Database
 *.db
 *.db-journal
+
+# Test fixtures
+test-music/

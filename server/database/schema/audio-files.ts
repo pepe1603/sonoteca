@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { songs } from './songs'
 
 export const audioFiles = sqliteTable('audio_files', {
@@ -20,4 +20,6 @@ export const audioFiles = sqliteTable('audio_files', {
   checksum: text('checksum'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
-})
+}, (table) => [
+  uniqueIndex('audio_files_path_unique').on(table.path),
+])
