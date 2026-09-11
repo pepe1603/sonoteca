@@ -20,7 +20,7 @@ export async function extractMetadata(filePath: string): Promise<ExtractedAudioM
     bitDepth: metadata.format.bitsPerSample || undefined,
     channels: metadata.format.numberOfChannels || undefined,
     composer: metadata.common.composer?.[0] || undefined,
-    comment: metadata.common.comment?.join('; ') || undefined,
+    comment: metadata.common.comment?.map(c => c.text ?? (typeof c === 'string' ? c : '')).filter(Boolean).join('; ') || undefined,
     bpm: metadata.common.bpm || undefined,
     artwork: metadata.common.picture?.[0]?.data || undefined,
   }
