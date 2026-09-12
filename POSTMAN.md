@@ -29,6 +29,7 @@ pm.collectionVariables.set('songId', res[0].id);
 
 | Método | Ruta | Body | Respuesta |
 |---|---|---|---|
+| GET | `/api/health` | — | `{ status, uptimeMs, timestamp, counts }` |
 | POST | `/api/scan` | `{ path, name? }` | `{ folderId, scanned, added, duplicates, skipped }` |
 | GET | `/api/songs` | — | Lista de canciones (una fila por archivo de audio) |
 | GET | `/api/artists` | — | Lista de artistas |
