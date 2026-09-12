@@ -121,19 +121,24 @@ export function addSongToPlaylist(playlistId: string, songId: string): PlaylistS
     addedAt: now,
   }
   db.insert(playlistSongs).values(entry).run()
-  const song = db.select().from(songs).where(eq(songs.id, songId)).get()
-  if (!song) return undefined
-  return {
-    id: entry.id,
-    position: entry.position,
-    addedAt: now,
-    songId: song.id,
-    title: song.title,
-    artistId: song.artistId,
-    albumId: song.albumId,
-    durationMs: null,
-    format: null,
-  }
+  const result = db.select({
+    id: playlistSongs.id,
+    position: playlistSongs.position,
+    addedAt: playlistSongs.addedAt,
+    songId: songs.id,
+    title: songs.title,
+    artistId: songs.artistId,
+    albumId: songs.albumId,
+    audioFileId: sql<string | null>`(SELECT af.id FROM ${audioFiles} af WHERE af.song_id = ${songs.id} LIMIT 1)`,
+    durationMs: sql<number | null>`(SELECT af.duration_ms FROM ${audioFiles} af WHERE af.song_id = ${songs.id} LIMIT 1)`,
+    format: sql<string | null>`(SELECT af.format FROM ${audioFiles} af WHERE af.song_id = ${songs.id} LIMIT 1)`,
+  })
+    .from(playlistSongs)
+    .innerJoin(songs, eq(playlistSongs.songId, songs.id))
+    .where(eq(playlistSongs.id, entry.id))
+    .get()
+  if (!result) return undefined
+  return result
 }
 
 export function removePlaylistEntry(entryId: string): boolean {
