@@ -1,3 +1,5 @@
+import { pickNext, pickPrev, type RepeatMode } from '../utils/queue'
+
 export interface PlayerSong {
   id: string
   title: string
@@ -13,6 +15,11 @@ const isPlaying = ref(false)
 const positionMs = ref(0)
 const durationMs = ref(0)
 const volume = ref(70)
+const shuffle = ref(false)
+const repeatMode = ref<RepeatMode>('off')
+
+let queue: PlayerSong[] = []
+let history: string[] = []
 
 let audio: HTMLAudioElement | null = null
 let lastSave = 0
@@ -30,8 +37,8 @@ function save() {
       positionMs: Math.round(positionMs.value),
       volume: Math.round(volume.value),
       isPlaying: isPlaying.value,
-      shuffle: false,
-      repeatMode: 'off',
+      shuffle: shuffle.value,
+      repeatMode: repeatMode.value,
     },
   }).catch(useAuth().expire)
 }
@@ -48,6 +55,9 @@ function load(song: PlayerSong, startMs: number) {
   audio.src = `/api/audio/${song.audioFileId}/stream`
   durationMs.value = song.durationMs
   positionMs.value = startMs
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: song.title, artist: song.artistName, album: song.albumTitle ?? '' })
+  }
   if (startMs > 0) {
     audio.addEventListener('loadedmetadata', () => {
       if (audio) audio.currentTime = startMs / 1000
@@ -64,6 +74,7 @@ async function init() {
   audio.addEventListener('timeupdate', () => {
     if (!audio) return
     positionMs.value = audio.currentTime * 1000
+    updatePositionState()
     if (isPlaying.value && Date.now() - lastSave > 3000) save()
   })
   audio.addEventListener('durationchange', () => {
@@ -71,12 +82,15 @@ async function init() {
   })
   audio.addEventListener('play', () => { isPlaying.value = true })
   audio.addEventListener('pause', () => { isPlaying.value = false; save() })
-  audio.addEventListener('ended', () => { isPlaying.value = false; save() })
+  audio.addEventListener('ended', () => { if (!advance(true)) { isPlaying.value = false; save() } })
+  setupMediaSession()
   audio.addEventListener('error', () => { if (currentSong.value) useAuth().check() })
 
   try {
     const state = await $fetch<any>('/api/playback')
     if (!state) return
+    if (typeof state.shuffle === 'boolean') shuffle.value = state.shuffle
+    if (['off', 'all', 'one'].includes(state.repeatMode)) repeatMode.value = state.repeatMode
     if (typeof state.volume === 'number') {
       volume.value = state.volume
       audio.volume = state.volume / 100
@@ -95,6 +109,15 @@ function reset() {
   isPlaying.value = false
   positionMs.value = 0
   durationMs.value = 0
+  shuffle.value = false
+  repeatMode.value = 'off'
+  queue = []
+  history = []
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = null
+    navigator.mediaSession.playbackState = 'none'
+    for (const a of mediaActions) navigator.mediaSession.setActionHandler(a, null)
+  }
   if (audio) {
     audio.pause()
     audio.removeAttribute('src')
@@ -104,12 +127,82 @@ function reset() {
   initialized = false
 }
 
+const mediaActions: MediaSessionAction[] = ['play', 'pause', 'previoustrack', 'nexttrack', 'seekto']
+
+function updatePositionState() {
+  if (!('mediaSession' in navigator) || !audio || !Number.isFinite(audio.duration)) return
+  try {
+    navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration), playbackRate: audio.playbackRate })
+  } catch {}
+}
+
+function setupMediaSession() {
+  if (!('mediaSession' in navigator)) return
+  const ms = navigator.mediaSession
+  ms.setActionHandler('play', () => { audio?.play().catch(() => {}) })
+  ms.setActionHandler('pause', () => { audio?.pause() })
+  ms.setActionHandler('previoustrack', prev)
+  ms.setActionHandler('nexttrack', () => { advance(false) })
+  ms.setActionHandler('seekto', (d) => { if (d.seekTime != null) seek(d.seekTime * 1000) })
+}
+
+function go(song: PlayerSong, remember = true) {
+  if (!audio) return
+  if (remember && currentSong.value) history = [...history, currentSong.value.audioFileId].slice(-500)
+  load(song, 0)
+  audio.play().catch(() => {})
+}
+
+function advance(auto: boolean) {
+  const id = pickNext({
+    list: queue,
+    currentId: currentSong.value?.audioFileId ?? null,
+    shuffle: shuffle.value,
+    repeatMode: repeatMode.value,
+    history,
+    auto,
+    rand: Math.random,
+  })
+  const song = id && queue.find(s => s.audioFileId === id)
+  if (!song) return false
+  go(song)
+  return true
+}
+
+function prev() {
+  if (!audio) return
+  const r = pickPrev({
+    list: queue,
+    currentId: currentSong.value?.audioFileId ?? null,
+    shuffle: shuffle.value,
+    history,
+    positionMs: positionMs.value,
+  })
+  const song = 'id' in r ? queue.find(s => s.audioFileId === r.id) : undefined
+  if (!song) {
+    audio.currentTime = 0
+    positionMs.value = 0
+    saveSoon()
+    return
+  }
+  if (shuffle.value) history = history.slice(0, -1)
+  go(song, false)
+}
+
+function seek(ms: number) {
+  if (!audio) return
+  audio.currentTime = ms / 1000
+  positionMs.value = ms
+  saveSoon()
+}
+
 export function usePlayer() {
+  function setQueue(list: PlayerSong[]) {
+    queue = list
+  }
 
   function play(song: PlayerSong) {
-    if (!audio) return
-    load(song, 0)
-    audio.play().catch(() => {})
+    go(song)
   }
 
   function toggle() {
@@ -118,10 +211,14 @@ export function usePlayer() {
     else audio.pause()
   }
 
-  function seek(ms: number) {
-    if (!audio) return
-    audio.currentTime = ms / 1000
-    positionMs.value = ms
+  function toggleShuffle() {
+    shuffle.value = !shuffle.value
+    history = []
+    saveSoon()
+  }
+
+  function cycleRepeat() {
+    repeatMode.value = repeatMode.value === 'off' ? 'all' : repeatMode.value === 'all' ? 'one' : 'off'
     saveSoon()
   }
 
@@ -131,5 +228,5 @@ export function usePlayer() {
     saveSoon()
   }
 
-  return { currentSong, isPlaying, positionMs, durationMs, volume, init, reset, play, toggle, seek, setVolume }
+  return { currentSong, isPlaying, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
 }

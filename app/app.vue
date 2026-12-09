@@ -6,7 +6,8 @@ const PAGE = 100
 const player = usePlayer()
 const auth = useAuth()
 const { authed } = auth
-const { currentSong, isPlaying, positionMs, durationMs, volume } = player
+const { currentSong, isPlaying, positionMs, durationMs, volume, shuffle, repeatMode } = player
+const repeatLabel = { off: 'Repetir: desactivado', all: 'Repetir: toda la lista', one: 'Repetir: una canción' }
 
 const q = ref('')
 const songs = ref<PlayerSong[]>([])
@@ -36,6 +37,8 @@ async function load(reset: boolean) {
     if (id === req) loading.value = false
   }
 }
+
+watch(songs, l => player.setQueue(l))
 
 watch(q, () => {
   clearTimeout(timer)
@@ -77,7 +80,7 @@ onMounted(auth.check)
 
 <template>
   <form v-if="authed === false" class="login" @submit.prevent="submit">
-    <h1>Music Player</h1>
+    <h1>Music Player</h1>init
     <label for="pw">Contraseña</label>
     <input id="pw" v-model="password" type="password" autocomplete="current-password" required autofocus>
     <p v-if="loginError" role="alert" class="err">{{ loginError }}</p>
@@ -129,6 +132,7 @@ onMounted(auth.check)
       <strong>{{ currentSong?.title ?? 'Nada en reproducción' }}</strong>
       <small v-if="currentSong">{{ currentSong.artistName }}</small>
     </div>
+    <button type="button" class="ctl" :disabled="!currentSong" aria-label="Anterior" @click="player.prev()">⏮</button>
     <button
       type="button"
       class="pp"
@@ -136,6 +140,9 @@ onMounted(auth.check)
       :aria-label="isPlaying ? 'Pausar' : 'Reproducir'"
       @click="player.toggle()"
     >{{ isPlaying ? '⏸' : '▶' }}</button>
+    <button type="button" class="ctl" :disabled="!currentSong" aria-label="Siguiente" @click="player.next()">⏭</button>
+    <button type="button" class="ctl" :class="{ on: shuffle }" :aria-pressed="shuffle" aria-label="Aleatorio" @click="player.toggleShuffle()">🔀</button>
+    <button type="button" class="ctl" :class="{ on: repeatMode !== 'off' }" :aria-label="repeatLabel[repeatMode]" @click="player.cycleRepeat()">{{ repeatMode === 'one' ? '🔂' : '🔁' }}</button>
     <span class="dur">{{ formatDuration(positionMs) }}</span>
     <input
       class="seek"
@@ -193,6 +200,9 @@ small { color: #aaa; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .6rem 1rem; background: #181818; border-top: 1px solid #333; }
 .now { display: flex; flex-direction: column; flex: 1 1 10rem; min-width: 0; }
 .pp { width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 0; background: #1db954; color: #000; cursor: pointer; }
+.ctl { width: 2.25rem; height: 2.25rem; border-radius: 50%; border: 1px solid #444; background: #222; color: inherit; cursor: pointer; padding: 0; }
+.ctl:disabled { opacity: .4; cursor: default; }
+.ctl.on { border-color: #1db954; color: #1db954; }
 .pp:disabled { background: #333; cursor: default; }
 .seek { flex: 2 1 10rem; }
 .vol { width: 6rem; }
