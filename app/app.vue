@@ -4,6 +4,8 @@ import { formatDuration } from './utils/format'
 
 const PAGE = 100
 const player = usePlayer()
+const auth = useAuth()
+const { authed } = auth
 const { currentSong, isPlaying, positionMs, durationMs, volume } = player
 
 const q = ref('')
@@ -26,7 +28,8 @@ async function load(reset: boolean) {
     if (id !== req) return
     songs.value = reset ? page : [...songs.value, ...page]
     hasMore.value = page.length === PAGE
-  } catch {
+  } catch (e) {
+    auth.expire(e)
     if (id !== req) return
     error.value = 'No se pudo cargar la biblioteca.'
   } finally {
@@ -38,13 +41,54 @@ watch(q, () => {
   clearTimeout(timer)
   timer = setTimeout(() => load(true), 250)
 })
-onMounted(() => load(true))
+
+const password = ref('')
+const loginError = ref('')
+const busy = ref(false)
+
+async function submit() {
+  busy.value = true
+  loginError.value = await auth.login(password.value)
+  busy.value = false
+  password.value = ''
+}
+
+async function logout() {
+  player.reset()
+  await auth.logout()
+}
+
+watch(authed, (ok) => {
+  if (ok) {
+    player.init()
+    load(true)
+  } else {
+    req++
+    player.reset()
+    songs.value = []
+    q.value = ''
+    hasMore.value = false
+    error.value = ''
+    loading.value = false
+  }
+})
+onMounted(auth.check)
 </script>
 
 <template>
+  <form v-if="authed === false" class="login" @submit.prevent="submit">
+    <h1>Music Player</h1>
+    <label for="pw">Contraseña</label>
+    <input id="pw" v-model="password" type="password" autocomplete="current-password" required autofocus>
+    <p v-if="loginError" role="alert" class="err">{{ loginError }}</p>
+    <button type="submit" :disabled="busy">Entrar</button>
+  </form>
+
+  <template v-else-if="authed">
   <header class="top">
     <h1>Music Player</h1>
     <input v-model="q" type="search" placeholder="Buscar canciones…" aria-label="Buscar canciones">
+    <button type="button" class="out" @click="logout">Salir</button>
   </header>
 
   <main>
@@ -115,6 +159,7 @@ onMounted(() => load(true))
       @input="player.setVolume(Number(($event.target as HTMLInputElement).value))"
     >
   </footer>
+  </template>
 </template>
 
 <style>
@@ -124,6 +169,12 @@ button, input { font: inherit; }
 button:focus-visible, input:focus-visible { outline: 2px solid #1db954; outline-offset: 2px; }
 .top { position: sticky; top: 0; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; padding: .75rem 1rem; background: #181818; z-index: 1; }
 .top h1 { margin: 0; font-size: 1.2rem; }
+.out { background: none; border: 0; color: #aaa; cursor: pointer; text-decoration: underline; }
+.login { display: flex; flex-direction: column; gap: .6rem; max-width: 20rem; margin: 20vh auto 0; padding: 0 1rem; }
+.login h1 { margin: 0 0 .5rem; font-size: 1.2rem; }
+.login input { padding: .5rem .75rem; border-radius: 6px; border: 1px solid #333; background: #222; color: inherit; }
+.login button { padding: .5rem 1rem; border-radius: 6px; border: 0; background: #1db954; color: #000; cursor: pointer; }
+.login .err { margin: 0; }
 .top input { flex: 1; min-width: 12rem; padding: .5rem .75rem; border-radius: 6px; border: 1px solid #333; background: #222; color: inherit; }
 main { padding: 0 0 7rem; max-width: 900px; margin: 0 auto; }
 .msg { padding: 2rem 1rem; text-align: center; color: #aaa; }

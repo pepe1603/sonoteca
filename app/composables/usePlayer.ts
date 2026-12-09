@@ -33,7 +33,7 @@ function save() {
       shuffle: false,
       repeatMode: 'off',
     },
-  }).catch(() => {})
+  }).catch(useAuth().expire)
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined
@@ -72,6 +72,7 @@ async function init() {
   audio.addEventListener('play', () => { isPlaying.value = true })
   audio.addEventListener('pause', () => { isPlaying.value = false; save() })
   audio.addEventListener('ended', () => { isPlaying.value = false; save() })
+  audio.addEventListener('error', () => { if (currentSong.value) useAuth().check() })
 
   try {
     const state = await $fetch<any>('/api/playback')
@@ -83,11 +84,27 @@ async function init() {
     if (!state.audioFileId) return
     const [song] = await $fetch<PlayerSong[]>('/api/songs', { query: { audioFileId: state.audioFileId, limit: 1 } })
     if (song) load(song, state.positionMs ?? 0)
-  } catch {}
+  } catch (e) {
+    useAuth().expire(e)
+  }
+}
+
+function reset() {
+  clearTimeout(saveTimer)
+  currentSong.value = null
+  isPlaying.value = false
+  positionMs.value = 0
+  durationMs.value = 0
+  if (audio) {
+    audio.pause()
+    audio.removeAttribute('src')
+    audio.load()
+    audio = null
+  }
+  initialized = false
 }
 
 export function usePlayer() {
-  onMounted(init)
 
   function play(song: PlayerSong) {
     if (!audio) return
@@ -114,5 +131,5 @@ export function usePlayer() {
     saveSoon()
   }
 
-  return { currentSong, isPlaying, positionMs, durationMs, volume, play, toggle, seek, setVolume }
+  return { currentSong, isPlaying, positionMs, durationMs, volume, init, reset, play, toggle, seek, setVolume }
 }
