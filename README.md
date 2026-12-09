@@ -49,6 +49,7 @@ Variables de `.env`:
 | `APP_PASSWORD` | Contraseña de login. En producción es obligatoria: sin ella toda `/api/**` responde 503. En desarrollo, si falta, la autenticación se desactiva y se avisa por consola. |
 | `SESSION_SECRET` | Secreto para firmar la cookie de sesión. Sin él se genera uno aleatorio en cada arranque y las sesiones se pierden al reiniciar. |
 | `LIBRARY_ROOTS` | Rutas absolutas permitidas para `POST /api/scan`, separadas por `:`. Sin esta variable el scan responde 403. |
+| `ARTWORK_DIR` | Carpeta donde se guardan las portadas de álbum. Por defecto `.data/artwork`. |
 
 Escanear una carpeta (debe estar dentro de `LIBRARY_ROOTS`):
 
@@ -114,13 +115,14 @@ Todo `/api/**` exige sesión, salvo `POST /api/auth/login`.
 | POST | `/api/auth/logout` | Cierra sesión |
 | GET | `/api/auth/me` | `{ authenticated: true }` o 401 |
 | GET | `/api/health` | Estado de la API y conteos de la DB |
-| GET | `/api/songs` | Canciones con audio; query `q`, `limit` (1-500), `offset`, `audioFileId` |
-| GET | `/api/artists` | Artistas |
-| GET | `/api/albums` | Álbumes |
+| GET | `/api/songs` | Canciones con audio; query `q`, `limit` (1-500), `offset`, `audioFileId`, `albumId`, `artistId` |
+| GET | `/api/artists` | Artistas con `albumCount` y `songCount` |
+| GET | `/api/albums` | Álbumes con `artistName`, `songCount` y `hasArtwork` |
+| GET | `/api/albums/:id/artwork` | Portada del álbum (404 si no hay) |
 | GET | `/api/genres` | Géneros |
 | GET | `/api/playback` | Estado guardado del reproductor o `null` |
 | POST | `/api/playback` | `{ songId, audioFileId, positionMs, volume, isPlaying, shuffle, repeatMode }` |
-| POST | `/api/scan` | `{ path, name? }`; escanea una carpeta dentro de `LIBRARY_ROOTS` |
+| POST | `/api/scan` | `{ path, name? }`; escanea una carpeta dentro de `LIBRARY_ROOTS`; responde también `artwork` (portadas guardadas) |
 | GET | `/api/audio/:audioFileId/stream` | Audio con soporte Range |
 | GET | `/api/playlists` | Lista de playlists |
 | POST | `/api/playlists` | `{ name, description? }` |

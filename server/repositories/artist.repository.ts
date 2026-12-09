@@ -1,7 +1,7 @@
 import { db } from '../database'
-import { artists } from '../database/schema'
+import { albums, artists, songs } from '../database/schema'
 import { nanoid } from 'nanoid'
-import { eq } from 'drizzle-orm'
+import { countDistinct, eq, getTableColumns } from 'drizzle-orm'
 
 export interface ArtistRow {
   id: string
@@ -34,6 +34,21 @@ export function findOrCreateArtist(name: string): ArtistRow {
   return getArtistByName(name) ?? createArtist(name)
 }
 
-export function listArtists(): ArtistRow[] {
-  return db.select().from(artists).orderBy(artists.name).all()
+export interface ArtistListRow extends ArtistRow {
+  albumCount: number
+  songCount: number
+}
+
+export function listArtists(): ArtistListRow[] {
+  return db.select({
+    ...getTableColumns(artists),
+    albumCount: countDistinct(albums.id),
+    songCount: countDistinct(songs.id),
+  })
+    .from(artists)
+    .leftJoin(albums, eq(albums.artistId, artists.id))
+    .leftJoin(songs, eq(songs.artistId, artists.id))
+    .groupBy(artists.id)
+    .orderBy(artists.name)
+    .all()
 }

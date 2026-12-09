@@ -29,4 +29,5 @@ export interface ExtractedAudioMetadata {
   comment?: string
   bpm?: number
   artwork?: Buffer
+  artworkMime?: string
 }

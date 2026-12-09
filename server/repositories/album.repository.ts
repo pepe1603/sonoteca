@@ -1,7 +1,7 @@
 import { db } from '../database'
-import { albums } from '../database/schema'
+import { albums, artists, songs } from '../database/schema'
 import { nanoid } from 'nanoid'
-import { eq } from 'drizzle-orm'
+import { count, countDistinct, eq, getTableColumns } from 'drizzle-orm'
 
 export interface AlbumRow {
   id: string
@@ -54,6 +54,31 @@ export function findOrCreateAlbum(data: {
   return getAlbumByTitle(data.title) ?? createAlbum(data)
 }
 
-export function listAlbums(): AlbumRow[] {
-  return db.select().from(albums).orderBy(albums.title).all()
+export interface AlbumListRow extends AlbumRow {
+  artistName: string | null
+  songCount: number
+  hasArtwork: boolean
+}
+
+export function getAlbumById(id: string): AlbumRow | undefined {
+  return db.select().from(albums).where(eq(albums.id, id)).get()
+}
+
+export function setArtworkPath(id: string, artworkPath: string): void {
+  db.update(albums).set({ artworkPath, updatedAt: new Date() }).where(eq(albums.id, id)).run()
+}
+
+export function listAlbums(): AlbumListRow[] {
+  return db.select({
+    ...getTableColumns(albums),
+    artistName: artists.name,
+    songCount: count(songs.id),
+  })
+    .from(albums)
+    .leftJoin(artists, eq(albums.artistId, artists.id))
+    .leftJoin(songs, eq(songs.albumId, albums.id))
+    .groupBy(albums.id)
+    .orderBy(albums.title)
+    .all()
+    .map((row) => ({ ...row, hasArtwork: row.artworkPath !== null }))
 }

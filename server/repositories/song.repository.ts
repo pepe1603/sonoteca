@@ -87,6 +87,8 @@ export interface SongWithAudioRow {
 export interface ListSongsOptions {
   q?: string
   audioFileId?: string
+  albumId?: string
+  artistId?: string
   limit?: number
   offset?: number
 }
@@ -123,6 +125,8 @@ export function listSongsWithAudio(options: ListSongsOptions = {}): SongWithAudi
     .where(and(
       pattern ? or(like(songs.title), like(artists.name), like(albums.title)) : undefined,
       options.audioFileId ? eq(audioFiles.id, options.audioFileId) : undefined,
+      options.albumId ? eq(songs.albumId, options.albumId) : undefined,
+      options.artistId ? eq(songs.artistId, options.artistId) : undefined,
     ))
     .orderBy(songs.title, songs.id, audioFiles.id)
     .limit(options.limit ?? -1)

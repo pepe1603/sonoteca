@@ -9,7 +9,8 @@ import {
   audioFileRepository,
 } from '../repositories'
 import { extractMetadata } from './metadata'
-import { AUDIO_MIME_TYPES, type AudioFormat } from '../../shared/types'
+import { saveAlbumArtwork } from './artwork'
+import { AUDIO_MIME_TYPES, type AudioFormat, type ExtractedAudioMetadata } from '../../shared/types'
 
 const SUPPORTED_FORMATS: AudioFormat[] = ['flac', 'mp3', 'm4a']
 
@@ -18,6 +19,17 @@ export interface ScanResult {
   added: number
   duplicates: number
   skipped: number
+  artwork: number
+}
+
+export async function storeArtworkFor(albumId: string | null | undefined, metadata: ExtractedAudioMetadata): Promise<boolean> {
+  if (!albumId || !metadata.artwork || !metadata.artworkMime) return false
+  try {
+    return await saveAlbumArtwork(albumId, metadata.artwork, metadata.artworkMime)
+  } catch (error) {
+    console.error(`Error saving artwork for album ${albumId}:`, error)
+    return false
+  }
 }
 
 function getFormatFromExtension(ext: string): AudioFormat | null {
@@ -35,7 +47,7 @@ async function calculateChecksum(filePath: string): Promise<string> {
 }
 
 export async function scanFolder(folderPath: string): Promise<ScanResult> {
-  const result: ScanResult = { scanned: 0, added: 0, duplicates: 0, skipped: 0 }
+  const result: ScanResult = { scanned: 0, added: 0, duplicates: 0, skipped: 0, artwork: 0 }
 
   async function scanDir(dirPath: string) {
     const entries = await readdir(dirPath, { withFileTypes: true })
@@ -59,6 +71,8 @@ export async function scanFolder(folderPath: string): Promise<ScanResult> {
           const existingFile = audioFileRepository.getAudioFileByPath(fullPath)
           if (existingFile) {
             result.skipped++
+            const existingSong = songRepository.getSongById(existingFile.songId)
+            if (await storeArtworkFor(existingSong?.albumId, metadata)) result.artwork++
             continue
           }
 
@@ -67,6 +81,7 @@ export async function scanFolder(folderPath: string): Promise<ScanResult> {
           let songId: string
           if (duplicate) {
             songId = duplicate.songId
+            if (await storeArtworkFor(songRepository.getSongById(songId)?.albumId, metadata)) result.artwork++
             result.duplicates++
           } else {
             const artist = metadata.artist?.[0]
@@ -102,6 +117,7 @@ export async function scanFolder(folderPath: string): Promise<ScanResult> {
             }
 
             songId = song.id
+            if (await storeArtworkFor(album?.id, metadata)) result.artwork++
             result.added++
           }
 

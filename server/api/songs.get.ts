@@ -15,12 +15,17 @@ export default defineEventHandler(async (event) => {
   if (query.q !== undefined && typeof query.q !== 'string') {
     throw createError({ statusCode: 400, statusMessage: 'Invalid q' })
   }
-  if (query.audioFileId !== undefined && (typeof query.audioFileId !== 'string' || !query.audioFileId)) {
-    throw createError({ statusCode: 400, statusMessage: 'Invalid audioFileId' })
+  for (const name of ['audioFileId', 'albumId', 'artistId']) {
+    const v = query[name]
+    if (v !== undefined && (typeof v !== 'string' || !v)) {
+      throw createError({ statusCode: 400, statusMessage: `Invalid ${name}` })
+    }
   }
   return songRepository.listSongsWithAudio({
     q: query.q?.trim() || undefined,
     audioFileId: query.audioFileId,
+    albumId: query.albumId as string | undefined,
+    artistId: query.artistId as string | undefined,
     limit: intParam(query.limit, 'limit', 1, 500),
     offset: intParam(query.offset, 'offset', 0, Number.MAX_SAFE_INTEGER),
   })

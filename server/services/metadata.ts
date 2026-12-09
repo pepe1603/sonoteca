@@ -3,6 +3,7 @@ import type { ExtractedAudioMetadata } from '../../shared/types'
 
 export async function extractMetadata(filePath: string): Promise<ExtractedAudioMetadata> {
   const metadata = await parseFile(filePath)
+  const picture = metadata.common.picture?.[0]
   
   return {
     title: metadata.common.title || 'Unknown Title',
@@ -22,6 +23,7 @@ export async function extractMetadata(filePath: string): Promise<ExtractedAudioM
     composer: metadata.common.composer?.[0] || undefined,
     comment: metadata.common.comment?.map(c => c.text ?? (typeof c === 'string' ? c : '')).filter(Boolean).join('; ') || undefined,
     bpm: metadata.common.bpm || undefined,
-    artwork: metadata.common.picture?.[0]?.data || undefined,
+    artwork: picture ? Buffer.from(picture.data) : undefined,
+    artworkMime: picture?.format || undefined,
   }
 }
