@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { PlayerSong } from './composables/usePlayer'
 import { formatDuration } from './utils/format'
+import { filterAlbums, filterArtists } from './utils/library'
+import type { AlbumItem } from './components/AlbumGrid.vue'
+import type { ArtistItem } from './components/ArtistList.vue'
 
 const PAGE = 100
 const player = usePlayer()
@@ -16,15 +19,81 @@ const error = ref('')
 const hasMore = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 let req = 0
+let loadedQ = ''
+
+const TABS = [
+  { id: 'songs', label: 'Canciones', hint: 'Buscar canciones…' },
+  { id: 'albums', label: 'Álbumes', hint: 'Buscar álbumes o artistas…' },
+  { id: 'artists', label: 'Artistas', hint: 'Buscar artistas…' },
+] as const
+type Tab = typeof TABS[number]['id']
+const tab = ref<Tab>('songs')
+const album = ref<AlbumItem | null>(null)
+const artist = ref<ArtistItem | null>(null)
+
+function useRemote<T>(url: string) {
+  const items = ref<T[]>([])
+  const loading = ref(false)
+  const error = ref('')
+  const loaded = ref(false)
+  async function load() {
+    loading.value = true
+    error.value = ''
+    try {
+      items.value = await $fetch<T[]>(url)
+      loaded.value = true
+    } catch (e) {
+      auth.expire(e)
+      error.value = 'No se pudo cargar la lista.'
+    } finally {
+      loading.value = false
+    }
+  }
+  function clear() {
+    items.value = []
+    loaded.value = false
+    error.value = ''
+    loading.value = false
+  }
+  return { items, loading, error, loaded, load, clear }
+}
+const albums = useRemote<AlbumItem>('/api/albums')
+const artists = useRemote<ArtistItem>('/api/artists')
+const shownAlbums = computed(() => filterAlbums(albums.items.value, q.value))
+const shownArtists = computed(() => filterArtists(artists.items.value, q.value))
+const hint = computed(() => TABS.find(t => t.id === tab.value)!.hint)
+
+watch(tab, (t) => {
+  q.value = ''
+  album.value = null
+  artist.value = null
+  if (t === 'songs') {
+    if (loadedQ !== '') load(true)
+    else player.setQueue(songs.value)
+  } else {
+    const r = t === 'albums' ? albums : artists
+    if (!r.loaded.value) r.load()
+  }
+})
+
+function onTabKey(e: KeyboardEvent) {
+  const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+  if (!d) return
+  e.preventDefault()
+  const i = (TABS.findIndex(t => t.id === tab.value) + d + TABS.length) % TABS.length
+  tab.value = TABS[i]!.id
+  nextTick(() => document.getElementById(`tab-${tab.value}`)?.focus())
+}
 
 async function load(reset: boolean) {
   const id = ++req
   loading.value = true
   error.value = ''
+  loadedQ = q.value.trim()
   try {
     const offset = reset ? 0 : songs.value.length
     const page = await $fetch<PlayerSong[]>('/api/songs', {
-      query: { q: q.value.trim() || undefined, limit: PAGE, offset },
+      query: { q: loadedQ || undefined, limit: PAGE, offset },
     })
     if (id !== req) return
     songs.value = reset ? page : [...songs.value, ...page]
@@ -42,6 +111,7 @@ watch(songs, l => player.setQueue(l))
 
 watch(q, () => {
   clearTimeout(timer)
+  if (tab.value !== 'songs') return
   timer = setTimeout(() => load(true), 250)
 })
 
@@ -70,6 +140,9 @@ watch(authed, (ok) => {
     player.reset()
     songs.value = []
     q.value = ''
+    tab.value = 'songs'
+    albums.clear()
+    artists.clear()
     hasMore.value = false
     error.value = ''
     loading.value = false
@@ -80,7 +153,7 @@ onMounted(auth.check)
 
 <template>
   <form v-if="authed === false" class="login" @submit.prevent="submit">
-    <h1>Music Player</h1>init
+    <h1>Music Player</h1>
     <label for="pw">Contraseña</label>
     <input id="pw" v-model="password" type="password" autocomplete="current-password" required autofocus>
     <p v-if="loginError" role="alert" class="err">{{ loginError }}</p>
@@ -90,40 +163,74 @@ onMounted(auth.check)
   <template v-else-if="authed">
   <header class="top">
     <h1>Music Player</h1>
-    <input v-model="q" type="search" placeholder="Buscar canciones…" aria-label="Buscar canciones">
+    <input v-if="!album && !artist" v-model="q" type="search" :placeholder="hint" :aria-label="hint">
     <button type="button" class="out" @click="logout">Salir</button>
   </header>
 
   <main>
-    <p v-if="error" role="alert" class="msg err">
-      {{ error }} <button type="button" @click="load(true)">Reintentar</button>
-    </p>
-    <p v-else-if="loading && !songs.length" class="msg">Cargando…</p>
-    <p v-else-if="!songs.length" class="msg">No hay canciones.</p>
+    <div class="tabs" role="tablist" aria-label="Biblioteca" @keydown="onTabKey">
+      <button
+        v-for="t in TABS"
+        :id="`tab-${t.id}`"
+        :key="t.id"
+        type="button"
+        role="tab"
+        :aria-selected="tab === t.id"
+        aria-controls="panel"
+        :tabindex="tab === t.id ? 0 : -1"
+        @click="tab = t.id"
+      >{{ t.label }}</button>
+    </div>
 
-    <ul v-if="songs.length" class="list">
-      <li v-for="s in songs" :key="s.audioFileId">
-        <button
-          type="button"
-          class="row"
-          :class="{ active: currentSong?.audioFileId === s.audioFileId }"
-          :aria-label="`Reproducir ${s.title} de ${s.artistName}`"
-          @click="player.play(s)"
-        >
-          <span class="t">
-            <strong>{{ s.title }}</strong>
-            <small>{{ s.artistName }}<template v-if="s.albumTitle"> · {{ s.albumTitle }}</template></small>
-          </span>
-          <span class="fmt">{{ s.format }}</span>
-          <span class="dur">{{ formatDuration(s.durationMs) }}</span>
-        </button>
-      </li>
-    </ul>
+    <div id="panel" role="tabpanel" :aria-labelledby="`tab-${tab}`">
+      <template v-if="tab === 'songs'">
+        <p v-if="error" role="alert" class="msg err">
+          {{ error }} <button type="button" @click="load(true)">Reintentar</button>
+        </p>
+        <p v-else-if="loading && !songs.length" class="msg">Cargando…</p>
+        <p v-else-if="!songs.length" class="msg">No hay canciones.</p>
 
-    <div v-if="songs.length && hasMore" class="more">
-      <button type="button" :disabled="loading" @click="load(false)">
-        {{ loading ? 'Cargando…' : 'Cargar más' }}
-      </button>
+        <ul v-if="songs.length" class="list">
+          <li v-for="s in songs" :key="s.audioFileId">
+            <SongRow :song="s" :active="currentSong?.audioFileId === s.audioFileId" @play="player.play" />
+          </li>
+        </ul>
+
+        <div v-if="songs.length && hasMore" class="more">
+          <button type="button" :disabled="loading" @click="load(false)">
+            {{ loading ? 'Cargando…' : 'Cargar más' }}
+          </button>
+        </div>
+      </template>
+
+      <template v-else-if="tab === 'albums'">
+        <SongDetail v-if="album" :key="album.id" :query="{ albumId: album.id }" @back="album = null">
+          <Cover :id="album.id" :title="album.title" :has-artwork="album.hasArtwork" />
+          <div class="t"><h2>{{ album.title }}</h2><small>{{ album.artistName }}</small></div>
+        </SongDetail>
+        <template v-else>
+          <p v-if="albums.error.value" role="alert" class="msg err">
+            {{ albums.error.value }} <button type="button" @click="albums.load()">Reintentar</button>
+          </p>
+          <p v-else-if="albums.loading.value" class="msg">Cargando…</p>
+          <p v-else-if="!shownAlbums.length" class="msg">No hay álbumes.</p>
+          <AlbumGrid v-else :albums="shownAlbums" @open="album = $event" />
+        </template>
+      </template>
+
+      <template v-else>
+        <SongDetail v-if="artist" :key="artist.id" :query="{ artistId: artist.id }" @back="artist = null">
+          <div class="t"><h2>{{ artist.name }}</h2><small>{{ artist.albumCount }} {{ artist.albumCount === 1 ? 'álbum' : 'álbumes' }} · {{ artist.songCount }} {{ artist.songCount === 1 ? 'canción' : 'canciones' }}</small></div>
+        </SongDetail>
+        <template v-else>
+          <p v-if="artists.error.value" role="alert" class="msg err">
+            {{ artists.error.value }} <button type="button" @click="artists.load()">Reintentar</button>
+          </p>
+          <p v-else-if="artists.loading.value" class="msg">Cargando…</p>
+          <p v-else-if="!shownArtists.length" class="msg">No hay artistas.</p>
+          <ArtistList v-else :artists="shownArtists" @open="artist = $event" />
+        </template>
+      </template>
     </div>
   </main>
 
@@ -195,6 +302,19 @@ main { padding: 0 0 7rem; max-width: 900px; margin: 0 auto; }
 small { color: #aaa; }
 .fmt { font-size: .75rem; padding: .1rem .4rem; border: 1px solid #444; border-radius: 4px; text-transform: uppercase; color: #aaa; }
 .dur { font-variant-numeric: tabular-nums; color: #aaa; font-size: .85rem; }
+.tabs { display: flex; gap: .25rem; padding: .5rem 1rem; }
+.tabs button { padding: .4rem .9rem; border-radius: 999px; border: 1px solid #444; background: #222; color: inherit; cursor: pointer; }
+.tabs button[aria-selected="true"] { background: #1db954; border-color: #1db954; color: #000; }
+.grid { list-style: none; margin: 0; padding: 0 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 1rem; }
+.card { display: flex; flex-direction: column; gap: .2rem; width: 100%; padding: .5rem; background: none; border: 0; border-radius: 8px; color: inherit; text-align: left; cursor: pointer; }
+.card:hover { background: #222; }
+.card strong, .card small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cover { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; background: #222; }
+.ph { display: flex; align-items: center; justify-content: center; font-size: 2.5rem; font-weight: 700; color: #fff; }
+.detail { display: flex; align-items: center; gap: 1rem; padding: .5rem 1rem; }
+.detail .cover { width: 5rem; flex: none; font-size: 2rem; }
+.detail h2 { margin: 0; font-size: 1.2rem; }
+.back { padding: .4rem .8rem; border-radius: 6px; border: 1px solid #444; background: #222; color: inherit; cursor: pointer; }
 .more { text-align: center; padding: 1rem; }
 .more button, .msg button { padding: .5rem 1rem; border-radius: 6px; border: 1px solid #444; background: #222; color: inherit; cursor: pointer; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .6rem 1rem; background: #181818; border-top: 1px solid #333; }
