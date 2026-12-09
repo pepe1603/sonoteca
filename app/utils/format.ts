@@ -1,0 +1,8 @@
+export function formatDuration(ms: number | null | undefined): string {
+  if (!ms || ms < 0 || !Number.isFinite(ms)) return '0:00'
+  const total = Math.floor(ms / 1000)
+  const s = String(total % 60).padStart(2, '0')
+  const h = Math.floor(total / 3600)
+  const m = Math.floor(total / 60) % 60
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}
