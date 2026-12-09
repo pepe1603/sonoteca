@@ -1,7 +1,7 @@
 import { db } from '../database'
-import { songs, songGenres, audioFiles, genres } from '../database/schema'
+import { songs, songGenres, audioFiles, genres, artists, albums } from '../database/schema'
 import { nanoid } from 'nanoid'
-import { eq } from 'drizzle-orm'
+import { and, eq, or, sql } from 'drizzle-orm'
 
 export interface SongRow {
   id: string
@@ -66,7 +66,9 @@ export interface SongWithAudioRow {
   id: string
   title: string
   artistId: string | null
+  artistName: string | null
   albumId: string | null
+  albumTitle: string | null
   trackNumber: number | null
   discNumber: number | null
   year: number | null
@@ -82,12 +84,25 @@ export interface SongWithAudioRow {
   path: string | null
 }
 
-export function listSongsWithAudio(): SongWithAudioRow[] {
+export interface ListSongsOptions {
+  q?: string
+  audioFileId?: string
+  limit?: number
+  offset?: number
+}
+
+export function listSongsWithAudio(options: ListSongsOptions = {}): SongWithAudioRow[] {
+  const pattern = options.q ? `%${options.q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%` : null
+  const like = (column: typeof songs.title | typeof artists.name | typeof albums.title) =>
+    sql`lower(${column}) like ${pattern} escape '\\'`
+
   const rows = db.select({
     id: songs.id,
     title: songs.title,
     artistId: songs.artistId,
+    artistName: artists.name,
     albumId: songs.albumId,
+    albumTitle: albums.title,
     trackNumber: songs.trackNumber,
     discNumber: songs.discNumber,
     year: songs.year,
@@ -103,6 +118,15 @@ export function listSongsWithAudio(): SongWithAudioRow[] {
   })
     .from(songs)
     .leftJoin(audioFiles, eq(audioFiles.songId, songs.id))
+    .leftJoin(artists, eq(songs.artistId, artists.id))
+    .leftJoin(albums, eq(songs.albumId, albums.id))
+    .where(and(
+      pattern ? or(like(songs.title), like(artists.name), like(albums.title)) : undefined,
+      options.audioFileId ? eq(audioFiles.id, options.audioFileId) : undefined,
+    ))
+    .orderBy(songs.title, songs.id, audioFiles.id)
+    .limit(options.limit ?? -1)
+    .offset(options.offset ?? 0)
     .all()
 
   const genreRows = db.select({
