@@ -18,7 +18,7 @@ Funciona hoy:
 - Reproducción con streaming HTTP Range.
 - Guardado y restauración de la última canción, posición y volumen.
 - Login de un solo usuario (cookie de sesión firmada).
-- Scan de carpetas con deduplicación por checksum (solo por API).
+- Scan de carpetas con deduplicación por checksum (desde la pestaña Biblioteca o por API).
 - Playlists: crear, renombrar, borrar, añadir canciones, reordenar y reproducir.
 - API de géneros (aún sin UI).
 
@@ -26,7 +26,6 @@ Falta:
 
 - Cola, shuffle y repeat (en curso; el estado se guarda en la API pero la UI siempre envía `shuffle: false` y `repeatMode: 'off'`).
 - Carátulas.
-- Scan desde la UI.
 - Despliegue documentado.
 
 ## Inicio rápido local
@@ -123,8 +122,10 @@ Todo `/api/**` exige sesión, salvo `POST /api/auth/login`.
 | GET | `/api/genres` | Géneros |
 | GET | `/api/playback` | Estado guardado del reproductor o `null` |
 | POST | `/api/playback` | `{ songId, audioFileId, positionMs, volume, isPlaying, shuffle, repeatMode }` |
-| POST | `/api/scan` | `{ path, name? }`; escanea una carpeta dentro de `LIBRARY_ROOTS`; responde también `artwork` (portadas guardadas) |
+| POST | `/api/scan` | `{ path, name? }`; escanea una carpeta dentro de `LIBRARY_ROOTS`; responde también `artwork` (portadas guardadas); 409 si ya hay un escaneo en curso |
 | GET | `/api/audio/:audioFileId/stream` | Audio con soporte Range |
+| GET | `/api/folders` | Carpetas registradas y `roots` (`LIBRARY_ROOTS`) |
+| POST | `/api/folders/:id/scan` | Re-escanea una carpeta registrada (404 si no existe; 409 si ya hay un escaneo en curso) |
 | GET | `/api/playlists` | Lista de playlists |
 | POST | `/api/playlists` | `{ name, description? }`; `name` no puede estar vacío |
 | GET | `/api/playlists/:id` | Playlist con sus canciones |
@@ -164,7 +165,7 @@ Límites:
 - Si ya escaneaste, el scan salta por `path`: filas antiguas no se actualizan al cambiar el extractor de metadata.
 - Sin etiqueta `albumartist`, una recopilación con artistas distintos queda partida en varios álbumes. Los álbumes ya fusionados no se separan al reescanear.
 
-Roadmap corto: cola/shuffle/repeat, carátulas, scan desde la UI, documentar el despliegue.
+Roadmap corto: cola/shuffle/repeat, carátulas, documentar el despliegue.
 
 ## Despliegue
 

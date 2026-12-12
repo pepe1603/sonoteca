@@ -26,6 +26,7 @@ const TABS = [
   { id: 'albums', label: 'Álbumes', hint: 'Buscar álbumes o artistas…' },
   { id: 'artists', label: 'Artistas', hint: 'Buscar artistas…' },
   { id: 'playlists', label: 'Playlists', hint: '' },
+  { id: 'library', label: 'Biblioteca', hint: '' },
 ] as const
 type Tab = typeof TABS[number]['id']
 const tab = ref<Tab>('songs')
@@ -94,7 +95,7 @@ watch(tab, (t) => {
   if (t === 'songs') {
     if (loadedQ !== '') load(true)
     else player.setQueue(songs.value)
-  } else if (t !== 'playlists') {
+  } else if (t === 'albums' || t === 'artists') {
     const r = t === 'albums' ? albums : artists
     if (!r.loaded.value) r.load()
   }
@@ -107,6 +108,12 @@ function onTabKey(e: KeyboardEvent) {
   const i = (TABS.findIndex(t => t.id === tab.value) + d + TABS.length) % TABS.length
   tab.value = TABS[i]!.id
   nextTick(() => document.getElementById(`tab-${tab.value}`)?.focus())
+}
+
+function onScanned() {
+  albums.clear()
+  artists.clear()
+  load(true)
 }
 
 async function load(reset: boolean) {
@@ -188,7 +195,7 @@ onMounted(auth.check)
   <template v-else-if="authed">
   <header class="top">
     <h1>Music Player</h1>
-    <input v-if="!album && !artist && tab !== 'playlists'" v-model="q" type="search" :placeholder="hint" :aria-label="hint">
+    <input v-if="!album && !artist && tab !== 'playlists' && tab !== 'library'" v-model="q" type="search" :placeholder="hint" :aria-label="hint">
     <button type="button" class="out" @click="logout">Salir</button>
   </header>
 
@@ -263,6 +270,7 @@ onMounted(auth.check)
         </template>
       </template>
 
+      <LibraryPanel v-else-if="tab === 'library'" @scanned="onScanned" />
       <PlaylistPanel v-else />
     </div>
   </main>
