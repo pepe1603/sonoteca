@@ -19,13 +19,13 @@ Funciona hoy:
 - Guardado y restauración de la última canción, posición y volumen.
 - Login de un solo usuario (cookie de sesión firmada).
 - Scan de carpetas con deduplicación por checksum (solo por API).
-- API de playlists y de géneros (aún sin UI).
+- Playlists: crear, renombrar, borrar, añadir canciones, reordenar y reproducir.
+- API de géneros (aún sin UI).
 
 Falta:
 
 - Cola, shuffle y repeat (en curso; el estado se guarda en la API pero la UI siempre envía `shuffle: false` y `repeatMode: 'off'`).
 - Carátulas.
-- UI de playlists.
 - Scan desde la UI.
 - Despliegue documentado.
 
@@ -119,18 +119,20 @@ Todo `/api/**` exige sesión, salvo `POST /api/auth/login`.
 | GET | `/api/artists` | Artistas con `albumCount` y `songCount` |
 | GET | `/api/albums` | Álbumes con `artistName`, `songCount` y `hasArtwork` |
 | GET | `/api/albums/:id/artwork` | Portada del álbum (404 si no hay) |
+| PUT | `/api/albums/:id/artwork` | Reemplaza la portada con el cuerpo binario (jpeg/png/webp/gif, máx. 10 MB) |
 | GET | `/api/genres` | Géneros |
 | GET | `/api/playback` | Estado guardado del reproductor o `null` |
 | POST | `/api/playback` | `{ songId, audioFileId, positionMs, volume, isPlaying, shuffle, repeatMode }` |
 | POST | `/api/scan` | `{ path, name? }`; escanea una carpeta dentro de `LIBRARY_ROOTS`; responde también `artwork` (portadas guardadas) |
 | GET | `/api/audio/:audioFileId/stream` | Audio con soporte Range |
 | GET | `/api/playlists` | Lista de playlists |
-| POST | `/api/playlists` | `{ name, description? }` |
+| POST | `/api/playlists` | `{ name, description? }`; `name` no puede estar vacío |
 | GET | `/api/playlists/:id` | Playlist con sus canciones |
 | PATCH | `/api/playlists/:id` | `{ name?, description? }` |
 | DELETE | `/api/playlists/:id` | Borra la playlist |
 | GET | `/api/playlists/:id/songs` | Canciones de la playlist |
-| POST | `/api/playlists/:id/songs` | Agrega una canción |
+| POST | `/api/playlists/:id/songs` | `{ songId }`; agrega una canción |
+| PATCH | `/api/playlists/:id/songs` | `{ entryIds }`; reordena (todas las entradas, sin repetir) |
 | DELETE | `/api/playlists/:id/songs/:entryId` | Quita una entrada |
 
 Ejemplos de request y respuesta en [POSTMAN.md](POSTMAN.md).
@@ -160,8 +162,9 @@ Límites:
 - `better-sqlite3` es un módulo nativo CJS y se declara externo en Nitro (`nuxt.config.ts`).
 - Los endpoints de `artists` y `albums` no tienen búsqueda ni paginación.
 - Si ya escaneaste, el scan salta por `path`: filas antiguas no se actualizan al cambiar el extractor de metadata.
+- Sin etiqueta `albumartist`, una recopilación con artistas distintos queda partida en varios álbumes. Los álbumes ya fusionados no se separan al reescanear.
 
-Roadmap corto: cola/shuffle/repeat, carátulas, UI de playlists, scan desde la UI, documentar el despliegue.
+Roadmap corto: cola/shuffle/repeat, carátulas, scan desde la UI, documentar el despliegue.
 
 ## Despliegue
 
