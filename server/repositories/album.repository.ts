@@ -18,8 +18,9 @@ export interface AlbumRow {
   updatedAt: Date
 }
 
-export function getAlbumByTitle(title: string): AlbumRow | undefined {
-  return db.select().from(albums).where(eq(albums.title, title)).get()
+function primaryArtist(name: string | null | undefined): string {
+  const full = (name ?? '').trim().toLowerCase()
+  return full.split(/[,;&]|\s(?:feat\b|ft\.|featuring\b)/)[0]!.trim() || full
 }
 
 export function createAlbum(data: {
@@ -49,9 +50,17 @@ export function createAlbum(data: {
 export function findOrCreateAlbum(data: {
   title: string
   artistId?: string | null
+  artistName?: string | null
   year?: number | null
 }): AlbumRow {
-  return getAlbumByTitle(data.title) ?? createAlbum(data)
+  const artist = primaryArtist(data.artistName)
+  const match = db.select({ ...getTableColumns(albums), artistName: artists.name })
+    .from(albums)
+    .leftJoin(artists, eq(albums.artistId, artists.id))
+    .where(eq(albums.title, data.title))
+    .all()
+    .find((album) => primaryArtist(album.artistName) === artist)
+  return match ?? createAlbum(data)
 }
 
 export interface AlbumListRow extends AlbumRow {

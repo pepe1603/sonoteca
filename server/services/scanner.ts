@@ -87,10 +87,14 @@ export async function scanFolder(folderPath: string): Promise<ScanResult> {
             const artist = metadata.artist?.[0]
               ? artistRepository.findOrCreateArtist(metadata.artist[0])
               : undefined
+            const albumArtist = metadata.album && metadata.albumArtist?.[0]
+              ? artistRepository.findOrCreateArtist(metadata.albumArtist[0])
+              : artist
             const album = metadata.album
               ? albumRepository.findOrCreateAlbum({
                   title: metadata.album,
-                  artistId: artist?.id ?? null,
+                  artistId: albumArtist?.id ?? null,
+                  artistName: albumArtist?.name ?? null,
                   year: metadata.year ?? null,
                 })
               : undefined
