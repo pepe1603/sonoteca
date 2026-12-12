@@ -1,11 +1,12 @@
-import { playlistRepository } from '../../../../repositories'
+import { createError, defineEventHandler, getRouterParam, readBody } from 'h3'
+import { playlistRepository, songRepository } from '../../../../repositories'
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')!
   const body = await readBody(event)
-  const { songId } = body
+  const songId: unknown = body?.songId
 
-  if (!songId) {
+  if (typeof songId !== 'string' || !songId) {
     throw createError({
       statusCode: 400,
       statusMessage: 'songId is required',
@@ -20,13 +21,12 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const entry = playlistRepository.addSongToPlaylist(id, songId)
-  if (!entry) {
+  if (!songRepository.getSongById(songId)) {
     throw createError({
       statusCode: 404,
       statusMessage: 'Song not found',
     })
   }
 
-  return entry
+  return playlistRepository.addSongToPlaylist(id, songId)
 })

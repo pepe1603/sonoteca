@@ -1,4 +1,4 @@
-import { pickNext, pickPrev, type RepeatMode } from '../utils/queue'
+import { currentKey, keyOf, pickNext, pickPrev, type RepeatMode } from '../utils/queue'
 
 export interface PlayerSong {
   id: string
@@ -8,6 +8,7 @@ export interface PlayerSong {
   durationMs: number
   format: string
   audioFileId: string
+  entryId?: string
 }
 
 const currentSong = ref<PlayerSong | null>(null)
@@ -19,6 +20,8 @@ const shuffle = ref(false)
 const repeatMode = ref<RepeatMode>('off')
 
 let queue: PlayerSong[] = []
+let browsed: PlayerSong[] = []
+let queuePlaylistId: string | null = null
 let history: string[] = []
 
 let audio: HTMLAudioElement | null = null
@@ -112,6 +115,8 @@ function reset() {
   shuffle.value = false
   repeatMode.value = 'off'
   queue = []
+  browsed = []
+  queuePlaylistId = null
   history = []
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = null
@@ -148,7 +153,7 @@ function setupMediaSession() {
 
 function go(song: PlayerSong, remember = true) {
   if (!audio) return
-  if (remember && currentSong.value) history = [...history, currentSong.value.audioFileId].slice(-500)
+  if (remember && currentSong.value) history = [...history, keyOf(currentSong.value)].slice(-500)
   load(song, 0)
   audio.play().catch(() => {})
 }
@@ -156,14 +161,14 @@ function go(song: PlayerSong, remember = true) {
 function advance(auto: boolean) {
   const id = pickNext({
     list: queue,
-    currentId: currentSong.value?.audioFileId ?? null,
+    currentId: currentKey(queue, currentSong.value),
     shuffle: shuffle.value,
     repeatMode: repeatMode.value,
     history,
     auto,
     rand: Math.random,
   })
-  const song = id && queue.find(s => s.audioFileId === id)
+  const song = id && queue.find(s => keyOf(s) === id)
   if (!song) return false
   go(song)
   return true
@@ -173,12 +178,12 @@ function prev() {
   if (!audio) return
   const r = pickPrev({
     list: queue,
-    currentId: currentSong.value?.audioFileId ?? null,
+    currentId: currentKey(queue, currentSong.value),
     shuffle: shuffle.value,
     history,
     positionMs: positionMs.value,
   })
-  const song = 'id' in r ? queue.find(s => s.audioFileId === r.id) : undefined
+  const song = 'id' in r ? queue.find(s => keyOf(s) === r.id) : undefined
   if (!song) {
     audio.currentTime = 0
     positionMs.value = 0
@@ -198,11 +203,26 @@ function seek(ms: number) {
 
 export function usePlayer() {
   function setQueue(list: PlayerSong[]) {
-    queue = list
+    browsed = list
+    if (!queuePlaylistId) queue = list
   }
 
   function play(song: PlayerSong) {
+    queuePlaylistId = null
+    queue = browsed
     go(song)
+  }
+
+  function playPlaylist(playlistId: string, list: PlayerSong[], song: PlayerSong) {
+    queuePlaylistId = playlistId
+    queue = list
+    go(song)
+  }
+
+  function syncPlaylist(playlistId: string, list: PlayerSong[]) {
+    if (queuePlaylistId !== playlistId) return
+    if (!list.length) queuePlaylistId = null
+    queue = list.length ? list : browsed
   }
 
   function toggle() {
@@ -228,5 +248,5 @@ export function usePlayer() {
     saveSoon()
   }
 
-  return { currentSong, isPlaying, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
+  return { currentSong, isPlaying, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, playPlaylist, syncPlaylist, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
 }

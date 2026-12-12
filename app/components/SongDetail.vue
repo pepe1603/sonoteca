@@ -2,7 +2,7 @@
 import type { PlayerSong } from '../composables/usePlayer'
 
 const props = defineProps<{ query: { albumId: string } | { artistId: string } }>()
-defineEmits<{ back: [] }>()
+defineEmits<{ back: [], add: [song: PlayerSong] }>()
 
 const player = usePlayer()
 const auth = useAuth()
@@ -41,7 +41,7 @@ onMounted(load)
     <p v-else-if="!songs.length" class="msg">No hay canciones.</p>
     <ul v-else class="list">
       <li v-for="s in songs" :key="s.audioFileId">
-        <SongRow :song="s" :active="currentSong?.audioFileId === s.audioFileId" @play="player.play" />
+        <SongRow :song="s" :active="currentSong?.audioFileId === s.audioFileId" @play="player.play" @add="$emit('add', $event)" />
       </li>
     </ul>
   </div>

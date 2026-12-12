@@ -25,11 +25,15 @@ const TABS = [
   { id: 'songs', label: 'Canciones', hint: 'Buscar canciones…' },
   { id: 'albums', label: 'Álbumes', hint: 'Buscar álbumes o artistas…' },
   { id: 'artists', label: 'Artistas', hint: 'Buscar artistas…' },
+  { id: 'playlists', label: 'Playlists', hint: '' },
 ] as const
 type Tab = typeof TABS[number]['id']
 const tab = ref<Tab>('songs')
 const album = ref<AlbumItem | null>(null)
 const artist = ref<ArtistItem | null>(null)
+const adding = ref<PlayerSong | null>(null)
+const uploading = ref(false)
+const coverError = ref('')
 
 function useRemote<T>(url: string) {
   const items = ref<T[]>([])
@@ -58,6 +62,26 @@ function useRemote<T>(url: string) {
   return { items, loading, error, loaded, load, clear }
 }
 const albums = useRemote<AlbumItem>('/api/albums')
+
+async function changeCover(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  const current = album.value
+  input.value = ''
+  if (!file || !current) return
+  uploading.value = true
+  coverError.value = ''
+  try {
+    await $fetch(`/api/albums/${encodeURIComponent(current.id)}/artwork`, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } })
+    await albums.load()
+    album.value = albums.items.value.find((a) => a.id === current.id) ?? current
+  } catch (err) {
+    auth.expire(err)
+    coverError.value = 'No se pudo cambiar la portada.'
+  } finally {
+    uploading.value = false
+  }
+}
 const artists = useRemote<ArtistItem>('/api/artists')
 const shownAlbums = computed(() => filterAlbums(albums.items.value, q.value))
 const shownArtists = computed(() => filterArtists(artists.items.value, q.value))
@@ -70,7 +94,7 @@ watch(tab, (t) => {
   if (t === 'songs') {
     if (loadedQ !== '') load(true)
     else player.setQueue(songs.value)
-  } else {
+  } else if (t !== 'playlists') {
     const r = t === 'albums' ? albums : artists
     if (!r.loaded.value) r.load()
   }
@@ -141,6 +165,7 @@ watch(authed, (ok) => {
     songs.value = []
     q.value = ''
     tab.value = 'songs'
+    adding.value = null
     albums.clear()
     artists.clear()
     hasMore.value = false
@@ -163,7 +188,7 @@ onMounted(auth.check)
   <template v-else-if="authed">
   <header class="top">
     <h1>Music Player</h1>
-    <input v-if="!album && !artist" v-model="q" type="search" :placeholder="hint" :aria-label="hint">
+    <input v-if="!album && !artist && tab !== 'playlists'" v-model="q" type="search" :placeholder="hint" :aria-label="hint">
     <button type="button" class="out" @click="logout">Salir</button>
   </header>
 
@@ -192,7 +217,7 @@ onMounted(auth.check)
 
         <ul v-if="songs.length" class="list">
           <li v-for="s in songs" :key="s.audioFileId">
-            <SongRow :song="s" :active="currentSong?.audioFileId === s.audioFileId" @play="player.play" />
+            <SongRow :song="s" :active="currentSong?.audioFileId === s.audioFileId" @play="player.play" @add="adding = $event" />
           </li>
         </ul>
 
@@ -204,9 +229,15 @@ onMounted(auth.check)
       </template>
 
       <template v-else-if="tab === 'albums'">
-        <SongDetail v-if="album" :key="album.id" :query="{ albumId: album.id }" @back="album = null">
-          <Cover :id="album.id" :title="album.title" :has-artwork="album.hasArtwork" />
-          <div class="t"><h2>{{ album.title }}</h2><small>{{ album.artistName }}</small></div>
+        <SongDetail v-if="album" :key="album.id" :query="{ albumId: album.id }" @back="album = null" @add="adding = $event">
+          <Cover :id="album.id" :title="album.title" :has-artwork="album.hasArtwork" :version="album.updatedAt" />
+          <div class="t">
+            <h2>{{ album.title }}</h2><small>{{ album.artistName }}</small>
+            <label class="cover-upload">Cambiar portada
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" :disabled="uploading" @change="changeCover">
+            </label>
+            <p v-if="coverError" role="alert" class="msg err">{{ coverError }}</p>
+          </div>
         </SongDetail>
         <template v-else>
           <p v-if="albums.error.value" role="alert" class="msg err">
@@ -218,8 +249,8 @@ onMounted(auth.check)
         </template>
       </template>
 
-      <template v-else>
-        <SongDetail v-if="artist" :key="artist.id" :query="{ artistId: artist.id }" @back="artist = null">
+      <template v-else-if="tab === 'artists'">
+        <SongDetail v-if="artist" :key="artist.id" :query="{ artistId: artist.id }" @back="artist = null" @add="adding = $event">
           <div class="t"><h2>{{ artist.name }}</h2><small>{{ artist.albumCount }} {{ artist.albumCount === 1 ? 'álbum' : 'álbumes' }} · {{ artist.songCount }} {{ artist.songCount === 1 ? 'canción' : 'canciones' }}</small></div>
         </SongDetail>
         <template v-else>
@@ -231,8 +262,12 @@ onMounted(auth.check)
           <ArtistList v-else :artists="shownArtists" @open="artist = $event" />
         </template>
       </template>
+
+      <PlaylistPanel v-else />
     </div>
   </main>
+
+  <AddToPlaylist v-if="adding" :song="adding" @close="adding = null" />
 
   <footer class="bar">
     <div class="now">
@@ -293,9 +328,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid #1db954; outline-
 main { padding: 0 0 7rem; max-width: 900px; margin: 0 auto; }
 .msg { padding: 2rem 1rem; text-align: center; color: #aaa; }
 .err { color: #ff8a8a; }
+.cover-upload { display: block; margin-top: .4rem; font-size: .85rem; color: #aaa; }
+.cover-upload input { display: block; margin-top: .2rem; max-width: 100%; }
 .list { list-style: none; margin: 0; padding: 0; }
-.row { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .6rem 1rem; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; }
+.row { display: flex; align-items: center; gap: .75rem; width: 100%; min-width: 0; padding: .6rem 1rem; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; }
 .row:hover, .row.active { background: #222; }
+.row:disabled { opacity: .4; cursor: default; background: none; }
+.songrow { display: flex; align-items: center; gap: .35rem; }
+.songrow > .ctl { flex: none; }
+.songrow > .ctl:last-child { margin-right: 1rem; }
 .row.active strong { color: #1db954; }
 .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .t strong, .t small, .now strong, .now small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -316,7 +357,13 @@ small { color: #aaa; }
 .detail h2 { margin: 0; font-size: 1.2rem; }
 .back { padding: .4rem .8rem; border-radius: 6px; border: 1px solid #444; background: #222; color: inherit; cursor: pointer; }
 .more { text-align: center; padding: 1rem; }
-.more button, .msg button { padding: .5rem 1rem; border-radius: 6px; border: 1px solid #444; background: #222; color: inherit; cursor: pointer; }
+.form { display: flex; gap: .5rem; flex-wrap: wrap; padding: .5rem 1rem; }
+.form input { flex: 1; min-width: 8rem; padding: .4rem .75rem; border-radius: 6px; border: 1px solid #333; background: #222; color: inherit; }
+dialog { width: min(24rem, calc(100vw - 2rem)); max-height: 80vh; padding: 0; border: 1px solid #444; border-radius: 8px; background: #181818; color: inherit; }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+dialog h2 { margin: 0; padding: 1rem 1rem .5rem; font-size: 1.1rem; overflow-wrap: anywhere; }
+dialog .msg { padding: .5rem 1rem; }
+.more button, .msg button, .form button { padding: .5rem 1rem; border-radius: 6px; border: 1px solid #444; background: #222; color: inherit; cursor: pointer; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .6rem 1rem; background: #181818; border-top: 1px solid #333; }
 .now { display: flex; flex-direction: column; flex: 1 1 10rem; min-width: 0; }
 .pp { width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 0; background: #1db954; color: #000; cursor: pointer; }
@@ -326,5 +373,5 @@ small { color: #aaa; }
 .pp:disabled { background: #333; cursor: default; }
 .seek { flex: 2 1 10rem; }
 .vol { width: 6rem; }
-@media (max-width: 600px) { .seek { flex-basis: 100%; order: 5; } .vol { order: 6; flex: 1; width: auto; } }
+@media (max-width: 600px) { .songrow .fmt { display: none; } .songrow .row { gap: .5rem; } .seek { flex-basis: 100%; order: 5; } .vol { order: 6; flex: 1; width: auto; } }
 </style>

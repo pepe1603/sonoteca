@@ -1,7 +1,7 @@
 import { db } from '../database'
-import { playlists, playlistSongs, songs, audioFiles } from '../database/schema'
+import { playlists, playlistSongs, songs, audioFiles, artists, albums } from '../database/schema'
 import { nanoid } from 'nanoid'
-import { eq, count, desc, sql } from 'drizzle-orm'
+import { and, eq, count, desc, sql } from 'drizzle-orm'
 
 export interface PlaylistRow {
   id: string
@@ -77,7 +77,9 @@ export interface PlaylistSongEntryRow {
   songId: string
   title: string
   artistId: string | null
+  artistName: string | null
   albumId: string | null
+  albumTitle: string | null
   audioFileId: string | null
   durationMs: number | null
   format: string | null
@@ -91,13 +93,17 @@ export function listPlaylistSongs(playlistId: string): PlaylistSongEntryRow[] {
     songId: songs.id,
     title: songs.title,
     artistId: songs.artistId,
+    artistName: artists.name,
     albumId: songs.albumId,
+    albumTitle: albums.title,
     audioFileId: sql<string | null>`(SELECT af.id FROM ${audioFiles} af WHERE af.song_id = ${songs.id} LIMIT 1)`,
     durationMs: sql<number | null>`(SELECT af.duration_ms FROM ${audioFiles} af WHERE af.song_id = ${songs.id} LIMIT 1)`,
     format: sql<string | null>`(SELECT af.format FROM ${audioFiles} af WHERE af.song_id = ${songs.id} LIMIT 1)`,
   })
     .from(playlistSongs)
     .innerJoin(songs, eq(playlistSongs.songId, songs.id))
+    .leftJoin(artists, eq(songs.artistId, artists.id))
+    .leftJoin(albums, eq(songs.albumId, albums.id))
     .where(eq(playlistSongs.playlistId, playlistId))
     .orderBy(playlistSongs.position, playlistSongs.addedAt)
     .all()
@@ -121,27 +127,28 @@ export function addSongToPlaylist(playlistId: string, songId: string): PlaylistS
     addedAt: now,
   }
   db.insert(playlistSongs).values(entry).run()
-  const result = db.select({
-    id: playlistSongs.id,
-    position: playlistSongs.position,
-    addedAt: playlistSongs.addedAt,
-    songId: songs.id,
-    title: songs.title,
-    artistId: songs.artistId,
-    albumId: songs.albumId,
-    audioFileId: sql<string | null>`(SELECT af.id FROM ${audioFiles} af WHERE af.song_id = ${songs.id} LIMIT 1)`,
-    durationMs: sql<number | null>`(SELECT af.duration_ms FROM ${audioFiles} af WHERE af.song_id = ${songs.id} LIMIT 1)`,
-    format: sql<string | null>`(SELECT af.format FROM ${audioFiles} af WHERE af.song_id = ${songs.id} LIMIT 1)`,
-  })
-    .from(playlistSongs)
-    .innerJoin(songs, eq(playlistSongs.songId, songs.id))
-    .where(eq(playlistSongs.id, entry.id))
-    .get()
-  if (!result) return undefined
-  return result
+  return listPlaylistSongs(playlistId).find((row) => row.id === entry.id)
 }
 
-export function removePlaylistEntry(entryId: string): boolean {
-  const result = db.delete(playlistSongs).where(eq(playlistSongs.id, entryId)).run()
+export function reorderPlaylistEntries(playlistId: string, entryIds: string[]): boolean {
+  return db.transaction((tx) => {
+    const current = new Set(tx.select({ id: playlistSongs.id })
+      .from(playlistSongs)
+      .where(eq(playlistSongs.playlistId, playlistId))
+      .all()
+      .map((row) => row.id))
+    const unique = new Set(entryIds)
+    if (entryIds.length !== current.size || unique.size !== current.size || !entryIds.every((id) => current.has(id))) return false
+    entryIds.forEach((id, position) => {
+      tx.update(playlistSongs).set({ position }).where(eq(playlistSongs.id, id)).run()
+    })
+    return true
+  })
+}
+
+export function removePlaylistEntry(playlistId: string, entryId: string): boolean {
+  const result = db.delete(playlistSongs)
+    .where(and(eq(playlistSongs.id, entryId), eq(playlistSongs.playlistId, playlistId)))
+    .run()
   return result.changes > 0
 }

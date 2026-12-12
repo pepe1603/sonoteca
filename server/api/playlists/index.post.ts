@@ -1,15 +1,12 @@
+import { defineEventHandler, readBody } from 'h3'
 import { playlistRepository } from '../../repositories'
+import { parseDescription, parseName } from '../../utils/playlist-input'
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
-  const { name, description } = body
 
-  if (!name) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: 'Name is required',
-    })
-  }
-
-  return playlistRepository.createPlaylist({ name, description })
+  return playlistRepository.createPlaylist({
+    name: parseName(body?.name),
+    description: parseDescription(body?.description),
+  })
 })
