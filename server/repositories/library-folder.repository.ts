@@ -40,6 +40,10 @@ export function registerFolder(path: string, name?: string): LibraryFolderRow {
   return folder
 }
 
+export function deleteFolder(id: string): boolean {
+  return db.delete(libraryFolders).where(eq(libraryFolders.id, id)).run().changes > 0
+}
+
 export function listFolders(): LibraryFolderRow[] {
   return db.select().from(libraryFolders).all()
 }

@@ -16,9 +16,11 @@ vi.mock('../server/services/scanner', () => ({
 const { default: listHandler } = await import('../server/api/folders.get')
 const { default: folderScan } = await import('../server/api/folders/[id]/scan.post')
 const { default: scanHandler } = await import('../server/api/scan.post')
+const { default: deleteHandler } = await import('../server/api/folders/[id]/index.delete')
 
 const handle = toWebHandler(createApp().use(createRouter()
   .get('/api/folders', listHandler)
+  .delete('/api/folders/:id', deleteHandler)
   .post('/api/folders/:id/scan', folderScan)
   .post('/api/scan', scanHandler)))
 const post = (url: string, body?: unknown) =>
@@ -79,6 +81,14 @@ describe('folders API', () => {
     const list = await (await handle(new Request('http://x/api/folders'))).json()
     process.env.LIBRARY_ROOTS = outside
     expect((await post(`/api/folders/${list.folders[0].id}/scan`)).status).toBe(403)
+  })
+
+  it('quita el registro y luego responde 404', async () => {
+    const list = await (await handle(new Request('http://x/api/folders'))).json()
+    const url = `http://x/api/folders/${list.folders[0].id}`
+    expect((await handle(new Request(url, { method: 'DELETE' }))).status).toBe(200)
+    expect((await (await handle(new Request('http://x/api/folders'))).json()).folders).toEqual([])
+    expect((await handle(new Request(url, { method: 'DELETE' }))).status).toBe(404)
   })
 })
 

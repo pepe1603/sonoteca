@@ -47,6 +47,19 @@ async function run(url: string, body?: object) {
 const add = () => run('/api/scan', { path: path.value.trim() })
 const rescan = (f: Folder) => run(`/api/folders/${encodeURIComponent(f.id)}/scan`)
 
+async function remove(f: Folder) {
+  if (!confirm(`¿Quitar "${f.name ?? f.path}" de la lista? Las canciones y los archivos no se borran.`)) return
+  error.value = ''
+  result.value = ''
+  try {
+    await $fetch(`/api/folders/${encodeURIComponent(f.id)}`, { method: 'DELETE' })
+    await load()
+  } catch (e) {
+    auth.expire(e)
+    error.value = 'No se pudo quitar la carpeta.'
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -66,6 +79,7 @@ onMounted(load)
     <li v-for="f in folders" :key="f.id" class="songrow">
       <div class="t lib-info"><strong>{{ f.name ?? f.path }}</strong><small>{{ f.path }}</small></div>
       <button type="button" class="back" :disabled="scanning" :aria-label="`Re-escanear ${f.name ?? f.path}`" @click="rescan(f)">Re-escanear</button>
+      <button type="button" class="back" :disabled="scanning" :aria-label="`Quitar ${f.name ?? f.path}`" @click="remove(f)">Quitar</button>
     </li>
   </ul>
 </template>

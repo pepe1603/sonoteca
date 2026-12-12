@@ -126,6 +126,7 @@ Todo `/api/**` exige sesión, salvo `POST /api/auth/login`.
 | GET | `/api/audio/:audioFileId/stream` | Audio con soporte Range |
 | GET | `/api/folders` | Carpetas registradas y `roots` (`LIBRARY_ROOTS`) |
 | POST | `/api/folders/:id/scan` | Re-escanea una carpeta registrada (404 si no existe; 409 si ya hay un escaneo en curso) |
+| DELETE | `/api/folders/:id` | Quita la carpeta de la lista; no borra canciones ni archivos (404 si no existe) |
 | GET | `/api/playlists` | Lista de playlists |
 | POST | `/api/playlists` | `{ name, description? }`; `name` no puede estar vacío |
 | GET | `/api/playlists/:id` | Playlist con sus canciones |
