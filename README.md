@@ -15,8 +15,12 @@ Lo que **no** es: no es multiusuario, no es un producto y no compite con Navidro
 Funciona hoy:
 
 - Lista de canciones con búsqueda (título, artista, álbum) y paginación.
-- Reproducción con streaming HTTP Range.
-- Guardado y restauración de la última canción, posición y volumen.
+- Navegación por álbumes y artistas.
+- Reproducción con streaming HTTP Range y controles del sistema (Media Session).
+- Cola a partir de la lista que estás viendo, aleatorio y repetir (toda la lista o una canción).
+- Carátulas extraídas al escanear y subida manual.
+- Escuchadas recientemente: una canción entra tras 30 s escuchados o la mitad de su duración, lo que ocurra antes.
+- Guardado y restauración de la última canción, posición, volumen, aleatorio y repetir.
 - Login de un solo usuario (cookie de sesión firmada).
 - Scan de carpetas con deduplicación por checksum (desde la pestaña Biblioteca o por API).
 - Playlists: crear, renombrar, borrar, añadir canciones, reordenar y reproducir.
@@ -24,8 +28,8 @@ Funciona hoy:
 
 Falta:
 
-- Cola, shuffle y repeat (en curso; el estado se guarda en la API pero la UI siempre envía `shuffle: false` y `repeatMode: 'off'`).
-- Carátulas.
+- Ver y editar la cola.
+- UI de géneros.
 - Despliegue documentado.
 
 ## Inicio rápido local
@@ -60,7 +64,7 @@ curl -b cookies.txt -X POST http://localhost:3000/api/scan \
   -H 'Content-Type: application/json' -d '{"path":"/home/user/Music"}'
 ```
 
-La respuesta es `{ folderId, scanned, added, duplicates, skipped }`. Si no configuraste `APP_PASSWORD` en desarrollo, el login no es necesario.
+La respuesta es `{ folderId, scanned, added, duplicates, skipped, artwork }`. Si no configuraste `APP_PASSWORD` en desarrollo, el login no es necesario.
 
 Tests: `npm test` (Vitest).
 
@@ -120,6 +124,8 @@ Todo `/api/**` exige sesión, salvo `POST /api/auth/login`.
 | GET | `/api/albums/:id/artwork` | Portada del álbum (404 si no hay) |
 | PUT | `/api/albums/:id/artwork` | Reemplaza la portada con el cuerpo binario (jpeg/png/webp/gif, máx. 10 MB) |
 | GET | `/api/genres` | Géneros |
+| GET | `/api/history` | Escuchadas recientemente, una vez por canción; query `limit` (1-100, defecto 50) |
+| POST | `/api/history` | `{ songId, audioFileId }`; registra una reproducción |
 | GET | `/api/playback` | Estado guardado del reproductor o `null` |
 | POST | `/api/playback` | `{ songId, audioFileId, positionMs, volume, isPlaying, shuffle, repeatMode }` |
 | POST | `/api/scan` | `{ path, name? }`; escanea una carpeta dentro de `LIBRARY_ROOTS`; responde también `artwork` (portadas guardadas); 409 si ya hay un escaneo en curso |
@@ -166,7 +172,7 @@ Límites:
 - Si ya escaneaste, el scan salta por `path`: filas antiguas no se actualizan al cambiar el extractor de metadata.
 - Sin etiqueta `albumartist`, una recopilación con artistas distintos queda partida en varios álbumes. Los álbumes ya fusionados no se separan al reescanear.
 
-Roadmap corto: cola/shuffle/repeat, carátulas, documentar el despliegue.
+Roadmap corto: vista de cola, UI de géneros, documentar el despliegue.
 
 ## Despliegue
 
@@ -175,16 +181,19 @@ Pendiente de documentar; de momento solo se ha usado en local.
 ## Desarrollo
 
 ```
-app/          Frontend Nuxt (composables usePlayer/useAuth, app.vue)
+app/          Frontend Nuxt
+  components/   Paneles, filas y grids
+  composables/  usePlayer y useAuth
+  utils/        Lógica pura (cola, historial, formato)
 server/
   api/          Endpoints Nitro
   middleware/   Autenticación sobre /api
   repositories/ Acceso a datos (Drizzle)
-  services/     scanner y metadata
-  utils/        Sesión, rate limit y validación de rutas
+  services/     scanner, metadata y artwork
+  utils/        Sesión, rate limit, validación de rutas y parámetros
   database/     Conexión, schema y migraciones
 shared/types/ Tipos compartidos frontend/backend
-tests/        Vitest: auth, scan, songs, stream, format
+tests/        Vitest: API (auth, scan, songs, stream, playlists, historial…) y utilidades del cliente
 ```
 
 - `npm test` corre Vitest (DB SQLite en memoria vía `MUSIC_PLAYER_DB=:memory:`, no toca tu `music-player.db`).

@@ -1,14 +1,6 @@
 import { createError, defineEventHandler, getQuery } from 'h3'
 import { songRepository } from '../repositories'
-
-function intParam(value: unknown, name: string, min: number, max: number): number | undefined {
-  if (value === undefined) return undefined
-  const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN
-  if (!Number.isSafeInteger(n) || n < min || n > max) {
-    throw createError({ statusCode: 400, statusMessage: `Invalid ${name}` })
-  }
-  return n
-}
+import { intParam } from '../utils/int-param'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)

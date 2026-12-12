@@ -25,6 +25,7 @@ const TABS = [
   { id: 'songs', label: 'Canciones', hint: 'Buscar canciones…' },
   { id: 'albums', label: 'Álbumes', hint: 'Buscar álbumes o artistas…' },
   { id: 'artists', label: 'Artistas', hint: 'Buscar artistas…' },
+  { id: 'recent', label: 'Recientes', hint: '' },
   { id: 'playlists', label: 'Playlists', hint: '' },
   { id: 'library', label: 'Biblioteca', hint: '' },
 ] as const
@@ -195,7 +196,7 @@ onMounted(auth.check)
   <template v-else-if="authed">
   <header class="top">
     <h1>Music Player</h1>
-    <input v-if="!album && !artist && tab !== 'playlists' && tab !== 'library'" v-model="q" type="search" :placeholder="hint" :aria-label="hint">
+    <input v-if="!album && !artist && hint" v-model="q" type="search" :placeholder="hint" :aria-label="hint">
     <button type="button" class="out" @click="logout">Salir</button>
   </header>
 
@@ -270,6 +271,7 @@ onMounted(auth.check)
         </template>
       </template>
 
+      <RecentPanel v-else-if="tab === 'recent'" @add="adding = $event" />
       <LibraryPanel v-else-if="tab === 'library'" @scanned="onScanned" />
       <PlaylistPanel v-else />
     </div>
@@ -351,7 +353,7 @@ main { padding: 0 0 7rem; max-width: 900px; margin: 0 auto; }
 small { color: #aaa; }
 .fmt { font-size: .75rem; padding: .1rem .4rem; border: 1px solid #444; border-radius: 4px; text-transform: uppercase; color: #aaa; }
 .dur { font-variant-numeric: tabular-nums; color: #aaa; font-size: .85rem; }
-.tabs { display: flex; gap: .25rem; padding: .5rem 1rem; }
+.tabs { display: flex; flex-wrap: wrap; gap: .25rem; padding: .5rem 1rem; }
 .tabs button { padding: .4rem .9rem; border-radius: 999px; border: 1px solid #444; background: #222; color: inherit; cursor: pointer; }
 .tabs button[aria-selected="true"] { background: #1db954; border-color: #1db954; color: #000; }
 .grid { list-style: none; margin: 0; padding: 0 1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 1rem; }

@@ -1,3 +1,4 @@
+import { listenTick, newListen } from '../utils/history'
 import { currentKey, keyOf, pickNext, pickPrev, type RepeatMode } from '../utils/queue'
 
 export interface PlayerSong {
@@ -27,6 +28,7 @@ let history: string[] = []
 let audio: HTMLAudioElement | null = null
 let lastSave = 0
 let initialized = false
+let listen = newListen()
 
 function save() {
   const song = currentSong.value
@@ -52,8 +54,18 @@ function saveSoon() {
   saveTimer = setTimeout(save, 500)
 }
 
+function recordPlay() {
+  const song = currentSong.value
+  if (!song) return
+  $fetch('/api/history', {
+    method: 'POST',
+    body: { songId: song.id, audioFileId: song.audioFileId },
+  }).catch(useAuth().expire)
+}
+
 function load(song: PlayerSong, startMs: number) {
   if (!audio) return
+  listen = newListen()
   currentSong.value = song
   audio.src = `/api/audio/${song.audioFileId}/stream`
   durationMs.value = song.durationMs
@@ -77,15 +89,24 @@ async function init() {
   audio.addEventListener('timeupdate', () => {
     if (!audio) return
     positionMs.value = audio.currentTime * 1000
+    if (!audio.seeking) {
+      const tick = listenTick(listen, positionMs.value, durationMs.value)
+      listen = tick.listen
+      if (tick.record) recordPlay()
+    }
     updatePositionState()
     if (isPlaying.value && Date.now() - lastSave > 3000) save()
   })
+  audio.addEventListener('seeking', () => { listen = { ...listen, lastMs: null } })
   audio.addEventListener('durationchange', () => {
     if (audio && Number.isFinite(audio.duration)) durationMs.value = audio.duration * 1000
   })
   audio.addEventListener('play', () => { isPlaying.value = true })
   audio.addEventListener('pause', () => { isPlaying.value = false; save() })
-  audio.addEventListener('ended', () => { if (!advance(true)) { isPlaying.value = false; save() } })
+  audio.addEventListener('ended', () => {
+    listen = newListen()
+    if (!advance(true)) { isPlaying.value = false; save() }
+  })
   setupMediaSession()
   audio.addEventListener('error', () => { if (currentSong.value) useAuth().check() })
 
