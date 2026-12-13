@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Clock, Disc3, FolderOpen, Grid2x2, List, ListMusic, LogOut, Moon, Music, Search, Sun } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Clock, Disc3, FolderOpen, Grid2x2, List, ListMusic, LogOut, MicVocal, Moon, Music, Search, Sun, Tags } from 'lucide-vue-next'
 import type { PlayerSong } from './composables/usePlayer'
 import { formatDuration } from './utils/format'
 import { filterAlbums, filterArtists } from './utils/library'
@@ -120,11 +120,12 @@ watch(tab, (t) => {
 const title = computed(() => TABS.find(t => t.id === tab.value)!.label)
 const inLibrary = computed(() => ['library', 'playlists', 'artists', 'genres'].includes(tab.value))
 const SECTIONS = [
-  { id: 'library', label: 'Carpetas' },
-  { id: 'playlists', label: 'Playlists' },
-  { id: 'artists', label: 'Artistas' },
-  { id: 'genres', label: 'Géneros' },
+  { id: 'playlists', label: 'Playlists', icon: ListMusic },
+  { id: 'artists', label: 'Artistas', icon: MicVocal },
+  { id: 'genres', label: 'Géneros', icon: Tags },
+  { id: 'library', label: 'Carpetas', icon: FolderOpen },
 ] as const
+const libraryMenu = ref(false)
 const searching = ref(false)
 const BOTTOM = [
   { id: 'recent', label: 'Recientes', icon: Clock },
@@ -141,6 +142,7 @@ function goTab(t: Tab) {
   artist.value = null
   genre.value = null
   playlistId.value = null
+  libraryMenu.value = false
   tab.value = t
 }
 
@@ -151,7 +153,11 @@ async function focusSearch() {
 }
 
 function goBottom(id: typeof BOTTOM[number]['id']) {
-  if (id !== 'search') return goTab(id)
+  if (id !== 'search') {
+    goTab(id)
+    libraryMenu.value = id === 'library'
+    return
+  }
   goTab('songs')
   searching.value = true
   focusSearch()
@@ -168,7 +174,7 @@ async function createPlaylist() {
   document.getElementById('new-playlist')?.focus()
 }
 
-watch([tab, album, artist, genre, playlistId], () => scroller.value?.scrollTo(0, 0))
+watch([tab, album, artist, genre, playlistId, libraryMenu],() => scroller.value?.scrollTo(0, 0))
 
 function onKey(e: KeyboardEvent) {
   if (!authed.value || e.defaultPrevented) return
@@ -289,7 +295,14 @@ onMounted(() => {
       <main ref="scroller" class="h-full overflow-y-auto overscroll-contain" :class="currentSong ? 'pb-[calc(9rem+env(safe-area-inset-bottom))] lg:pb-24' : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-24'">
         <header class="glass sticky top-0 z-10 border-b border-divider bg-player pt-[env(safe-area-inset-top)]">
           <div class="flex items-center gap-1 px-4 py-2 lg:px-8">
-            <h1 class="min-w-0 flex-1 truncate text-2xl font-bold tracking-tight">{{ title }}</h1>
+            <button v-if="inLibrary && !libraryMenu && !artist && !genre && !playlistId" type="button" class="icon-btn -ml-2 lg:hidden" aria-label="Volver a Biblioteca" @click="goBottom('library')">
+              <ChevronLeft :size="24" :stroke-width="2" />
+            </button>
+            <h1 class="min-w-0 flex-1 truncate text-2xl font-bold tracking-tight">
+              <template v-if="tab === 'library' && !libraryMenu"><span class="lg:hidden">Carpetas</span><span class="max-lg:hidden">{{ title }}</span></template>
+              <template v-else-if="libraryMenu"><span class="lg:hidden">Biblioteca</span><span class="max-lg:hidden">{{ title }}</span></template>
+              <template v-else>{{ title }}</template>
+            </h1>
             <button v-if="tab === 'albums' && !album" type="button" class="icon-btn" :aria-label="albumView === 'grid' ? 'Ver como lista' : 'Ver como cuadrícula'" @click="albumView = albumView === 'grid' ? 'list' : 'grid'">
               <component :is="albumView === 'grid' ? List : Grid2x2" :size="18" :stroke-width="1.75" />
             </button>
@@ -302,9 +315,6 @@ onMounted(() => {
           <div v-if="!album && !artist && hint" class="px-4 pb-2 lg:hidden">
             <input v-model="q" data-search type="search" class="input" :placeholder="hint" :aria-label="hint">
           </div>
-          <nav v-if="inLibrary" aria-label="Biblioteca" class="flex gap-2 overflow-x-auto px-4 pb-2 lg:hidden">
-            <button v-for="s in SECTIONS" :key="s.id" type="button" class="btn !py-1.5" :class="{ 'btn-accent': tab === s.id }" :aria-current="tab === s.id ? 'page' : undefined" @click="goTab(s.id)">{{ s.label }}</button>
-          </nav>
         </header>
 
         <div class="mx-auto max-w-6xl py-3">
@@ -380,7 +390,22 @@ onMounted(() => {
           </template>
 
           <RecentPanel v-else-if="tab === 'recent'" @add="adding = $event" />
-          <LibraryPanel v-else-if="tab === 'library'" @scanned="onScanned" />
+          <template v-else-if="tab === 'library'">
+            <nav v-if="libraryMenu" aria-label="Biblioteca" class="lg:hidden">
+              <ul class="list">
+                <li v-for="s in SECTIONS" :key="s.id">
+                  <button type="button" class="row !py-3" @click="goTab(s.id)">
+                    <component :is="s.icon" :size="22" :stroke-width="1.75" class="shrink-0 text-accent" aria-hidden="true" />
+                    <span class="min-w-0 flex-1 text-lg">{{ s.label }}</span>
+                    <ChevronRight :size="18" :stroke-width="1.75" class="shrink-0 text-fg-3" aria-hidden="true" />
+                  </button>
+                </li>
+              </ul>
+            </nav>
+            <div :class="{ 'max-lg:hidden': libraryMenu }">
+              <LibraryPanel @scanned="onScanned" />
+            </div>
+          </template>
           <PlaylistPanel v-else v-model:open-id="playlistId" />
         </div>
       </main>
