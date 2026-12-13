@@ -10,6 +10,9 @@ export interface PlayerSong {
   format: string
   audioFileId: string
   entryId?: string
+  albumId?: string | null
+  trackNumber?: number | null
+  discNumber?: number | null
 }
 
 const currentSong = ref<PlayerSong | null>(null)

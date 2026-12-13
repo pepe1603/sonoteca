@@ -6,6 +6,7 @@ export interface PlaylistEntry {
   title: string
   artistName: string | null
   albumTitle: string | null
+  albumId?: string | null
   audioFileId: string | null
   durationMs: number | null
   format: string | null
@@ -18,6 +19,7 @@ export function toPlayerSong(e: PlaylistEntry): PlayerSong {
     title: e.title,
     artistName: e.artistName ?? '',
     albumTitle: e.albumTitle,
+    ...(e.albumId ? { albumId: e.albumId } : {}),
     durationMs: e.durationMs ?? 0,
     format: e.format ?? '',
     audioFileId: e.audioFileId ?? '',

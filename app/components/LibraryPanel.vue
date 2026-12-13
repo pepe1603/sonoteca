@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CircleAlert, CircleCheck, Folder as FolderIcon, FolderPlus, RefreshCw, Search, Trash2, TriangleAlert } from 'lucide-vue-next'
 import type { MissingPreview } from '../../shared/types'
 import { scanErrorMessage, scanSummary, type ScanResult } from '../utils/scan'
 
@@ -20,6 +21,7 @@ const cleaning = ref(false)
 const missingError = ref('')
 const cleaned = ref('')
 const busy = computed(() => scanning.value || checking.value || cleaning.value)
+const note = 'flex items-start gap-2 px-4 py-2 text-sm lg:px-8'
 
 async function findMissing() {
   checking.value = true
@@ -110,53 +112,79 @@ onMounted(load)
 </script>
 
 <template>
-  <form class="form" @submit.prevent="add">
-    <label for="folder-path">Ruta de la carpeta</label>
-    <input id="folder-path" v-model="path" type="text" list="folder-roots" :placeholder="roots[0] ?? '/ruta/a/tu/música'" required>
-    <datalist id="folder-roots"><option v-for="r in roots" :key="r" :value="r" /></datalist>
-    <button type="submit" :disabled="busy || !path.trim()">Añadir carpeta</button>
+  <form class="mx-4 flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 lg:mx-8" @submit.prevent="add">
+    <label for="folder-path" class="text-sm font-medium">Ruta de la carpeta</label>
+    <div class="flex flex-wrap gap-2">
+      <input id="folder-path" v-model="path" class="input !w-auto flex-1 !bg-canvas" type="text" list="folder-roots" :placeholder="roots[0] ?? '/ruta/a/tu/música'" required>
+      <datalist id="folder-roots"><option v-for="r in roots" :key="r" :value="r" /></datalist>
+      <button type="submit" class="btn btn-accent" :disabled="busy || !path.trim()">
+        <FolderPlus :size="16" :stroke-width="2" aria-hidden="true" /> Añadir carpeta
+      </button>
+    </div>
   </form>
-  <p v-if="scanning" class="msg lib-msg" role="status">Escaneando…</p>
-  <p v-else-if="result" class="msg lib-msg" role="status">{{ result }}</p>
-  <p v-if="error" role="alert" class="msg lib-msg err">{{ error }}</p>
-  <p v-if="loadError" role="alert" class="msg err">{{ loadError }} <button type="button" @click="load()">Reintentar</button></p>
+  <p v-if="scanning" :class="note" class="text-fg-2" role="status">
+    <RefreshCw :size="16" :stroke-width="2" class="mt-0.5 shrink-0 animate-spin" aria-hidden="true" /> Escaneando…
+  </p>
+  <p v-else-if="result" :class="note" class="text-success" role="status">
+    <CircleCheck :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" /> {{ result }}
+  </p>
+  <p v-if="error" role="alert" :class="note" class="text-error">
+    <CircleAlert :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" /> {{ error }}
+  </p>
+  <p v-if="loadError" role="alert" :class="note" class="text-error">
+    <CircleAlert :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" /> {{ loadError }} <button type="button" class="btn" @click="load()">Reintentar</button>
+  </p>
   <p v-else-if="!folders.length" class="msg">No hay carpetas registradas.</p>
-  <ul v-else class="list">
-    <li v-for="f in folders" :key="f.id" class="songrow">
-      <div class="t lib-info"><strong>{{ f.name ?? f.path }}</strong><small>{{ f.path }}</small></div>
-      <button type="button" class="back" :disabled="busy" :aria-label="`Re-escanear ${f.name ?? f.path}`" @click="rescan(f)">Re-escanear</button>
-      <button type="button" class="back" :disabled="busy" :aria-label="`Quitar ${f.name ?? f.path}`" @click="remove(f)">Quitar</button>
+  <ul v-else class="flex flex-col gap-2 px-4 py-3 lg:px-8">
+    <li v-for="f in folders" :key="f.id" class="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3">
+      <FolderIcon :size="20" :stroke-width="1.75" class="shrink-0 text-accent" aria-hidden="true" />
+      <div class="t basis-40"><strong>{{ f.name ?? f.path }}</strong><small>{{ f.path }}</small></div>
+      <button type="button" class="btn" :disabled="busy" :aria-label="`Re-escanear ${f.name ?? f.path}`" @click="rescan(f)">
+        <RefreshCw :size="16" :stroke-width="1.75" aria-hidden="true" /> Re-escanear
+      </button>
+      <button type="button" class="btn" :disabled="busy" :aria-label="`Quitar ${f.name ?? f.path}`" @click="remove(f)">
+        <Trash2 :size="16" :stroke-width="1.75" aria-hidden="true" /> Quitar
+      </button>
     </li>
   </ul>
 
   <div class="form">
-    <button type="button" :disabled="busy" @click="findMissing">Buscar archivos que faltan</button>
+    <button type="button" class="btn" :disabled="busy" @click="findMissing">
+      <Search :size="16" :stroke-width="2" aria-hidden="true" /> Buscar archivos que faltan
+    </button>
   </div>
-  <p v-if="checking" class="msg lib-msg" role="status">Comprobando archivos…</p>
-  <p v-else-if="cleaning" class="msg lib-msg" role="status">Quitando…</p>
-  <p v-else-if="cleaned" class="msg lib-msg" role="status">{{ cleaned }}</p>
-  <p v-if="missingError" role="alert" class="msg lib-msg err">{{ missingError }}</p>
+  <p v-if="checking" :class="note" class="text-fg-2" role="status">Comprobando archivos…</p>
+  <p v-else-if="cleaning" :class="note" class="text-fg-2" role="status">Quitando…</p>
+  <p v-else-if="cleaned" :class="note" class="text-success" role="status">
+    <CircleCheck :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" /> {{ cleaned }}
+  </p>
+  <p v-if="missingError" role="alert" :class="note" class="text-error">
+    <CircleAlert :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" /> {{ missingError }}
+  </p>
   <template v-if="preview">
-    <p v-if="preview.unknown.length" role="alert" class="msg lib-msg err">
+    <p v-if="preview.unknown.length" role="alert" :class="note" class="text-warning">
+      <TriangleAlert :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" />
       {{ preview.unknown.length }} archivo(s) no se pueden comprobar (disco desconectado, carpeta vacía o inaccesible) y no se quitarán. Conecta el disco, o borra la carpeta si quedó vacía, y vuelve a buscar.
     </p>
-    <p v-if="!preview.missing.length" class="msg lib-msg" role="status">No hay archivos que quitar.</p>
+    <p v-if="!preview.missing.length" :class="note" class="text-success" role="status">
+      <CircleCheck :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" /> No hay archivos que quitar.
+    </p>
     <template v-else>
-      <p class="msg lib-msg" role="status">
+      <p :class="note" class="text-warning" role="status">
+        <TriangleAlert :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" />
         Faltan {{ preview.missing.length }} archivo(s). Desaparecerían del todo {{ preview.songsRemoved }} canción(es), presentes en {{ preview.playlistsAffected }} playlist(s). Si moviste archivos, re-escanea su carpeta nueva antes de limpiar para conservar playlists e historial.
       </p>
       <ul class="list">
-        <li v-for="m in preview.missing" :key="m.audioFileId" class="t lib-info lib-path"><strong>{{ m.title }}</strong><small>{{ m.path }}</small></li>
+        <li v-for="m in preview.missing" :key="m.audioFileId" class="flex flex-col px-2 py-2">
+          <strong class="truncate text-sm font-medium">{{ m.title }}</strong>
+          <small class="break-all text-xs text-fg-2">{{ m.path }}</small>
+        </li>
       </ul>
       <div class="form">
-        <button type="button" :disabled="busy" @click="removeMissing">Quitar {{ preview.missing.length }} de la biblioteca</button>
+        <button type="button" class="btn btn-accent" :disabled="busy" @click="removeMissing">
+          <Trash2 :size="16" :stroke-width="2" aria-hidden="true" /> Quitar {{ preview.missing.length }} de la biblioteca
+        </button>
       </div>
     </template>
   </template>
 </template>
-
-<style scoped>
-.lib-msg { padding: .5rem 1rem; text-align: left; }
-.lib-info { padding: .6rem 1rem; }
-.lib-path small { white-space: normal; overflow-wrap: anywhere; }
-</style>

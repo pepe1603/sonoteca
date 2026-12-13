@@ -22,3 +22,17 @@ export function filterArtists<T extends { name: string }>(list: T[], q: string):
   const n = normalize(q)
   return n ? list.filter(a => normalize(a.name).includes(n)) : list
 }
+
+export interface ArtAlbum { id: string, title: string, artistName: string | null, hasArtwork: boolean, updatedAt?: string }
+
+// History entries carry no albumId, so fall back to the title; ambiguous titles need a matching artist.
+export function findArt(albums: ArtAlbum[], song: { albumId?: string | null, albumTitle: string | null, artistName: string | null }): ArtAlbum | undefined {
+  if (song.albumId) return albums.find(a => a.id === song.albumId)
+  if (!song.albumTitle) return undefined
+  const same = albums.filter(a => a.title === song.albumTitle)
+  return same.length === 1 ? same[0] : same.find(a => a.artistName === song.artistName)
+}
+
+export function byTrack<T extends { discNumber?: number | null, trackNumber?: number | null }>(list: T[]): T[] {
+  return [...list].sort((a, b) => (a.discNumber ?? 1) - (b.discNumber ?? 1) || (a.trackNumber ?? Infinity) - (b.trackNumber ?? Infinity) || 0)
+}

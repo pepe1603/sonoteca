@@ -1,14 +1,15 @@
 <script setup lang="ts">
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ListMusic, Pencil, Plus, Trash2, X } from 'lucide-vue-next'
+import type { Playlist } from '../composables/usePlaylists'
 import { moveEntry, toPlayerSong, type PlaylistEntry } from '../utils/playlist'
-
-interface Playlist { id: string, name: string, songCount: number }
 
 const player = usePlayer()
 const auth = useAuth()
 const { currentSong } = player
+const { playlists, loadPlaylists } = usePlaylists()
 
-const playlists = ref<Playlist[]>([])
-const selected = ref<Playlist | null>(null)
+const openId = defineModel<string | null>('openId')
+const selected = computed(() => playlists.value.find(p => p.id === openId.value) ?? null)
 const entries = ref<PlaylistEntry[]>([])
 const loading = ref(true)
 const busy = ref(false)
@@ -16,6 +17,7 @@ const loadError = ref('')
 const error = ref('')
 const newName = ref('')
 const editName = ref<string | null>(null)
+const renameDialog = ref<HTMLDialogElement | null>(null)
 const songs = computed(() => entries.value.map(toPlayerSong))
 let req = 0
 
@@ -31,9 +33,10 @@ async function load() {
       if (id !== req) return
       setEntries(list)
     } else {
-      const list = await $fetch<Playlist[]>('/api/playlists')
+      await loadPlaylists()
       if (id !== req) return
-      playlists.value = list
+      if (selected.value) return load()
+      if (openId.value) openId.value = null
     }
   } catch (e) {
     auth.expire(e)
@@ -45,15 +48,15 @@ async function load() {
 
 function setEntries(list: PlaylistEntry[]) {
   entries.value = list
+  selected.value!.songCount = list.length
   player.syncPlaylist(selected.value!.id, songs.value.filter(s => s.audioFileId))
 }
 
-function show(playlist: Playlist | null) {
-  selected.value = playlist
+watch(openId, () => {
   entries.value = []
   editName.value = null
   load()
-}
+})
 
 async function run(message: string, action: () => Promise<void>) {
   if (busy.value) return
@@ -78,8 +81,11 @@ function create() {
   })
 }
 
-function startRename() {
+async function startRename() {
+  error.value = ''
   editName.value = selected.value!.name
+  await nextTick()
+  renameDialog.value?.showModal()
   focus('rename-input')
 }
 
@@ -94,7 +100,7 @@ function rename() {
   run('No se pudo renombrar la playlist.', async () => {
     const updated = await $fetch<Playlist>(`/api/playlists/${playlist.id}`, { method: 'PATCH', body: { name: editName.value } })
     playlist.name = updated.name
-    stopRename()
+    if (selected.value?.id === playlist.id) stopRename()
   })
 }
 
@@ -104,7 +110,8 @@ function destroy() {
   run('No se pudo borrar la playlist.', async () => {
     await $fetch(`/api/playlists/${playlist.id}`, { method: 'DELETE' })
     player.syncPlaylist(playlist.id, [])
-    show(null)
+    playlists.value = playlists.value.filter(p => p.id !== playlist.id)
+    openId.value = null
   })
 }
 
@@ -144,30 +151,42 @@ onMounted(load)
 <template>
   <div>
     <template v-if="selected">
-      <div class="detail">
-        <button id="playlist-back" type="button" class="back" @click="show(null)">← Volver</button>
-        <div class="t"><h2>{{ selected.name }}</h2></div>
+      <div class="flex items-center gap-3 px-4 lg:px-8">
+        <button id="playlist-back" type="button" class="btn !py-1.5" @click="openId = null">
+          <ChevronLeft :size="16" :stroke-width="2" aria-hidden="true" /> Volver
+        </button>
+        <h2 class="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">{{ selected.name }}</h2>
       </div>
-      <form v-if="editName !== null" class="form" @submit.prevent="rename" @keydown.esc="stopRename">
-        <input id="rename-input" v-model="editName" required aria-label="Nuevo nombre de la playlist">
-        <button type="submit" :disabled="busy" aria-label="Guardar nombre">Guardar</button>
-        <button type="button" aria-label="Cancelar renombrado" @click="stopRename">Cancelar</button>
-      </form>
-      <div v-else class="form">
-        <button id="rename-button" type="button" aria-label="Renombrar playlist" @click="startRename">Renombrar</button>
-        <button type="button" aria-label="Borrar playlist" :disabled="busy" @click="destroy">Borrar</button>
+      <div class="form">
+        <button id="rename-button" type="button" class="btn" aria-haspopup="dialog" aria-label="Renombrar playlist" @click="startRename">
+          <Pencil :size="16" :stroke-width="1.75" aria-hidden="true" /> Renombrar
+        </button>
+        <button type="button" class="btn" aria-label="Borrar playlist" :disabled="busy" @click="destroy">
+          <Trash2 :size="16" :stroke-width="1.75" aria-hidden="true" /> Borrar
+        </button>
       </div>
+      <dialog v-if="editName !== null" ref="renameDialog" class="sheet" aria-labelledby="rename-title" @close="stopRename">
+        <h2 id="rename-title">Renombrar playlist</h2>
+        <form class="form" @submit.prevent="rename">
+          <input id="rename-input" v-model="editName" class="input" required aria-label="Nuevo nombre de la playlist">
+          <button type="submit" class="btn btn-accent" :disabled="busy" aria-label="Guardar nombre">Guardar</button>
+          <button type="button" class="btn" aria-label="Cancelar renombrado" @click="stopRename">Cancelar</button>
+        </form>
+        <p v-if="error" role="alert" class="msg err">{{ error }}</p>
+      </dialog>
     </template>
     <form v-else class="form" @submit.prevent="create">
-      <input v-model="newName" required placeholder="Nueva playlist" aria-label="Nombre de la nueva playlist">
-      <button type="submit" :disabled="busy || loading" aria-label="Crear playlist">Crear</button>
+      <input id="new-playlist" v-model="newName" class="input !w-auto flex-1" required placeholder="Nueva playlist" aria-label="Nombre de la nueva playlist">
+      <button type="submit" class="btn btn-accent" :disabled="busy || loading" aria-label="Crear playlist">
+        <Plus :size="16" :stroke-width="2" aria-hidden="true" /> Crear
+      </button>
     </form>
 
-    <p v-if="error" role="alert" class="msg err">{{ error }}</p>
+    <p v-if="error && editName === null" role="alert" class="msg err">{{ error }}</p>
     <p v-if="loadError" role="alert" class="msg err">
-      {{ loadError }} <button type="button" @click="load">Reintentar</button>
+      {{ loadError }} <button type="button" class="btn" @click="load">Reintentar</button>
     </p>
-    <p v-else-if="loading" class="msg">Cargando…</p>
+    <Skeleton v-else-if="loading" />
 
     <template v-else-if="selected">
       <p v-if="!entries.length" class="msg">No hay canciones.</p>
@@ -175,12 +194,13 @@ onMounted(load)
         <li v-for="(s, i) in songs" :key="s.entryId">
           <SongRow
             :song="s"
+            :number="i + 1"
             :active="currentSong?.entryId === s.entryId"
             @play="player.playPlaylist(selected.id, songs.filter(x => x.audioFileId), $event)"
           >
-            <button :id="`up-${s.entryId}`" type="button" class="ctl" :disabled="i === 0" :aria-label="`Subir ${s.title} (posición ${i + 1})`" @click="move(i, -1)">↑</button>
-            <button :id="`down-${s.entryId}`" type="button" class="ctl" :disabled="i === songs.length - 1" :aria-label="`Bajar ${s.title} (posición ${i + 1})`" @click="move(i, 1)">↓</button>
-            <button :id="`remove-${s.entryId}`" type="button" class="ctl" :aria-label="`Quitar ${s.title} de la playlist (posición ${i + 1})`" @click="remove(i)">✕</button>
+            <button :id="`up-${s.entryId}`" type="button" class="icon-btn !size-8" :disabled="i === 0" :aria-label="`Subir ${s.title} (posición ${i + 1})`" @click="move(i, -1)"><ArrowUp :size="16" :stroke-width="2" aria-hidden="true" /></button>
+            <button :id="`down-${s.entryId}`" type="button" class="icon-btn !size-8" :disabled="i === songs.length - 1" :aria-label="`Bajar ${s.title} (posición ${i + 1})`" @click="move(i, 1)"><ArrowDown :size="16" :stroke-width="2" aria-hidden="true" /></button>
+            <button :id="`remove-${s.entryId}`" type="button" class="icon-btn !size-8" :aria-label="`Quitar ${s.title} de la playlist (posición ${i + 1})`" @click="remove(i)"><X :size="16" :stroke-width="2" aria-hidden="true" /></button>
           </SongRow>
         </li>
       </ul>
@@ -190,9 +210,10 @@ onMounted(load)
       <p v-if="!playlists.length" class="msg">No hay playlists.</p>
       <ul v-else class="list">
         <li v-for="p in playlists" :key="p.id">
-          <button type="button" class="row" @click="show(p)">
-            <span class="t"><strong>{{ p.name }}</strong></span>
-            <small>{{ p.songCount }} {{ p.songCount === 1 ? 'canción' : 'canciones' }}</small>
+          <button type="button" class="row" @click="openId = p.id">
+            <span class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent" aria-hidden="true"><ListMusic :size="20" :stroke-width="1.75" /></span>
+            <span class="t"><strong>{{ p.name }}</strong><small>{{ p.songCount }} {{ p.songCount === 1 ? 'canción' : 'canciones' }}</small></span>
+            <ChevronRight :size="18" :stroke-width="1.75" class="shrink-0 text-fg-3" aria-hidden="true" />
           </button>
         </li>
       </ul>

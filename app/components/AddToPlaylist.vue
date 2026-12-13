@@ -1,14 +1,14 @@
 <script setup lang="ts">
+import { ListMusic, Plus, X } from 'lucide-vue-next'
 import type { PlayerSong } from '../composables/usePlayer'
-
-interface Playlist { id: string, name: string, songCount: number }
+import type { Playlist } from '../composables/usePlaylists'
 
 const props = defineProps<{ song: PlayerSong }>()
 defineEmits<{ close: [] }>()
 
 const auth = useAuth()
 const dialog = ref<HTMLDialogElement | null>(null)
-const playlists = ref<Playlist[]>([])
+const { playlists, loadPlaylists } = usePlaylists()
 const loading = ref(true)
 const busy = ref(false)
 const loadError = ref('')
@@ -20,7 +20,7 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    playlists.value = await $fetch<Playlist[]>('/api/playlists')
+    await loadPlaylists()
   } catch (e) {
     auth.expire(e)
     loadError.value = 'No se pudieron cargar las playlists.'
@@ -67,29 +67,34 @@ onMounted(() => {
 </script>
 
 <template>
-  <dialog ref="dialog" aria-labelledby="add-title" @close="$emit('close')">
+  <dialog ref="dialog" class="sheet" aria-labelledby="add-title" @close="$emit('close')">
     <h2 id="add-title">Añadir «{{ song.title }}» a playlist</h2>
     <p v-if="loadError" role="alert" class="msg err">
-      {{ loadError }} <button type="button" @click="load">Reintentar</button>
+      {{ loadError }} <button type="button" class="btn" @click="load">Reintentar</button>
     </p>
-    <p v-else-if="loading" class="msg">Cargando…</p>
+    <Skeleton v-else-if="loading" />
     <p v-else-if="!playlists.length" class="msg">No hay playlists.</p>
     <ul v-else class="list">
       <li v-for="p in playlists" :key="p.id">
         <button type="button" class="row" :aria-label="`Añadir a ${p.name}`" @click="run(() => addTo(p))">
+          <ListMusic :size="18" :stroke-width="1.75" class="shrink-0 text-accent" aria-hidden="true" />
           <span class="t"><strong>{{ p.name }}</strong></span>
-          <small>{{ p.songCount }} {{ p.songCount === 1 ? 'canción' : 'canciones' }}</small>
+          <span class="meta">{{ p.songCount }} {{ p.songCount === 1 ? 'canción' : 'canciones' }}</span>
         </button>
       </li>
     </ul>
-    <form class="form" @submit.prevent="createAndAdd">
-      <input v-model="name" required placeholder="Nueva playlist" aria-label="Nombre de la nueva playlist">
-      <button type="submit" :disabled="busy" aria-label="Crear playlist y añadir">Crear y añadir</button>
+    <form class="form border-t border-line" @submit.prevent="createAndAdd">
+      <input v-model="name" class="input !w-auto flex-1" required placeholder="Nueva playlist" aria-label="Nombre de la nueva playlist">
+      <button type="submit" class="btn btn-accent" :disabled="busy || loading" aria-label="Crear playlist y añadir">
+        <Plus :size="16" :stroke-width="2" aria-hidden="true" /> Crear y añadir
+      </button>
     </form>
     <p v-if="error" role="alert" class="msg err">{{ error }}</p>
-    <p role="status" class="msg">{{ status }}</p>
-    <form method="dialog" class="form">
-      <button type="submit">Cerrar</button>
+    <p role="status" class="px-4 text-center text-sm text-success">{{ status }}</p>
+    <form method="dialog" class="form justify-end">
+      <button type="submit" class="btn">
+        <X :size="16" :stroke-width="2" aria-hidden="true" /> Cerrar
+      </button>
     </form>
   </dialog>
 </template>
