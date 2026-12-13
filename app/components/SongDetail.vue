@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PlayerSong } from '../composables/usePlayer'
 
-const props = defineProps<{ query: { albumId: string } | { artistId: string } }>()
+const props = defineProps<{ query: { albumId: string } | { artistId: string } | { genreId: string } }>()
 defineEmits<{ back: [], add: [song: PlayerSong] }>()
 
 const player = usePlayer()
@@ -15,7 +15,13 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    songs.value = await $fetch<PlayerSong[]>('/api/songs', { query: { ...props.query, limit: 500 } })
+    const all: PlayerSong[] = []
+    let page: PlayerSong[]
+    do {
+      page = await $fetch<PlayerSong[]>('/api/songs', { query: { ...props.query, limit: 500, offset: all.length } })
+      all.push(...page)
+    } while (page.length === 500)
+    songs.value = all
     player.setQueue(songs.value)
   } catch (e) {
     auth.expire(e)

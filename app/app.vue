@@ -5,6 +5,8 @@ import { filterAlbums, filterArtists } from './utils/library'
 import type { AlbumItem } from './components/AlbumGrid.vue'
 import type { ArtistItem } from './components/ArtistList.vue'
 
+interface GenreItem { id: string, name: string, songCount: number }
+
 const PAGE = 100
 const player = usePlayer()
 const auth = useAuth()
@@ -25,6 +27,7 @@ const TABS = [
   { id: 'songs', label: 'Canciones', hint: 'Buscar canciones…' },
   { id: 'albums', label: 'Álbumes', hint: 'Buscar álbumes o artistas…' },
   { id: 'artists', label: 'Artistas', hint: 'Buscar artistas…' },
+  { id: 'genres', label: 'Géneros', hint: '' },
   { id: 'recent', label: 'Recientes', hint: '' },
   { id: 'playlists', label: 'Playlists', hint: '' },
   { id: 'library', label: 'Biblioteca', hint: '' },
@@ -33,6 +36,7 @@ type Tab = typeof TABS[number]['id']
 const tab = ref<Tab>('songs')
 const album = ref<AlbumItem | null>(null)
 const artist = ref<ArtistItem | null>(null)
+const genre = ref<GenreItem | null>(null)
 const adding = ref<PlayerSong | null>(null)
 const queueOpen = ref(false)
 const uploading = ref(false)
@@ -86,6 +90,7 @@ async function changeCover(e: Event) {
   }
 }
 const artists = useRemote<ArtistItem>('/api/artists')
+const genres = useRemote<GenreItem>('/api/genres')
 const shownAlbums = computed(() => filterAlbums(albums.items.value, q.value))
 const shownArtists = computed(() => filterArtists(artists.items.value, q.value))
 const hint = computed(() => TABS.find(t => t.id === tab.value)!.hint)
@@ -94,11 +99,12 @@ watch(tab, (t) => {
   q.value = ''
   album.value = null
   artist.value = null
+  genre.value = null
   if (t === 'songs') {
     if (loadedQ !== '') load(true)
     else player.setQueue(songs.value)
-  } else if (t === 'albums' || t === 'artists') {
-    const r = t === 'albums' ? albums : artists
+  } else if (t === 'albums' || t === 'artists' || t === 'genres') {
+    const r = t === 'albums' ? albums : t === 'artists' ? artists : genres
     if (!r.loaded.value) r.load()
   }
 })
@@ -115,6 +121,7 @@ function onTabKey(e: KeyboardEvent) {
 function onScanned() {
   albums.clear()
   artists.clear()
+  genres.clear()
   load(true)
 }
 
@@ -178,6 +185,7 @@ watch(authed, (ok) => {
     queueOpen.value = false
     albums.clear()
     artists.clear()
+    genres.clear()
     hasMore.value = false
     error.value = ''
     loading.value = false
@@ -270,6 +278,27 @@ onMounted(auth.check)
           <p v-else-if="artists.loading.value" class="msg">Cargando…</p>
           <p v-else-if="!shownArtists.length" class="msg">No hay artistas.</p>
           <ArtistList v-else :artists="shownArtists" @open="artist = $event" />
+        </template>
+      </template>
+
+      <template v-else-if="tab === 'genres'">
+        <SongDetail v-if="genre" :key="genre.id" :query="{ genreId: genre.id }" @back="genre = null" @add="adding = $event">
+          <div class="t"><h2>{{ genre.name }}</h2><small>{{ genre.songCount }} {{ genre.songCount === 1 ? 'canción' : 'canciones' }}</small></div>
+        </SongDetail>
+        <template v-else>
+          <p v-if="genres.error.value" role="alert" class="msg err">
+            {{ genres.error.value }} <button type="button" @click="genres.load()">Reintentar</button>
+          </p>
+          <p v-else-if="genres.loading.value" class="msg">Cargando…</p>
+          <p v-else-if="!genres.items.value.length" class="msg">No hay géneros.</p>
+          <ul v-else class="list">
+            <li v-for="g in genres.items.value" :key="g.id">
+              <button type="button" class="row" @click="genre = g">
+                <span class="t"><strong>{{ g.name }}</strong></span>
+                <small>{{ g.songCount }} {{ g.songCount === 1 ? 'canción' : 'canciones' }}</small>
+              </button>
+            </li>
+          </ul>
         </template>
       </template>
 

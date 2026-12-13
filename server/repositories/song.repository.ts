@@ -1,7 +1,7 @@
 import { db } from '../database'
 import { songs, songGenres, audioFiles, genres, artists, albums } from '../database/schema'
 import { nanoid } from 'nanoid'
-import { and, eq, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, or, sql } from 'drizzle-orm'
 
 export interface SongRow {
   id: string
@@ -58,7 +58,7 @@ export function getSongById(id: string): SongRow | undefined {
 
 export function setSongGenres(songId: string, genreIds: string[]): void {
   for (const genreId of genreIds) {
-    db.insert(songGenres).values({ songId, genreId }).run()
+    db.insert(songGenres).values({ songId, genreId }).onConflictDoNothing().run()
   }
 }
 
@@ -89,6 +89,7 @@ export interface ListSongsOptions {
   audioFileId?: string
   albumId?: string
   artistId?: string
+  genreId?: string
   limit?: number
   offset?: number
 }
@@ -127,6 +128,9 @@ export function listSongsWithAudio(options: ListSongsOptions = {}): SongWithAudi
       options.audioFileId ? eq(audioFiles.id, options.audioFileId) : undefined,
       options.albumId ? eq(songs.albumId, options.albumId) : undefined,
       options.artistId ? eq(songs.artistId, options.artistId) : undefined,
+      options.genreId
+        ? inArray(songs.id, db.select({ id: songGenres.songId }).from(songGenres).where(eq(songGenres.genreId, options.genreId)))
+        : undefined,
     ))
     .orderBy(songs.title, songs.id, audioFiles.id)
     .limit(options.limit ?? -1)

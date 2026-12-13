@@ -1,7 +1,7 @@
 import { db } from '../database'
-import { genres } from '../database/schema'
+import { genres, songGenres } from '../database/schema'
 import { nanoid } from 'nanoid'
-import { eq } from 'drizzle-orm'
+import { count, eq, getTableColumns } from 'drizzle-orm'
 
 export interface GenreRow {
   id: string
@@ -40,6 +40,11 @@ export function findOrCreateGenres(names: string[]): GenreRow[] {
   })
 }
 
-export function listGenres(): GenreRow[] {
-  return db.select().from(genres).orderBy(genres.name).all()
+export function listGenres(): (GenreRow & { songCount: number })[] {
+  return db.select({ ...getTableColumns(genres), songCount: count(songGenres.songId) })
+    .from(genres)
+    .innerJoin(songGenres, eq(songGenres.genreId, genres.id))
+    .groupBy(genres.id)
+    .orderBy(genres.name)
+    .all()
 }

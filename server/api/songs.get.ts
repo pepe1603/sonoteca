@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
   if (query.q !== undefined && typeof query.q !== 'string') {
     throw createError({ statusCode: 400, statusMessage: 'Invalid q' })
   }
-  for (const name of ['audioFileId', 'albumId', 'artistId']) {
+  for (const name of ['audioFileId', 'albumId', 'artistId', 'genreId']) {
     const v = query[name]
     if (v !== undefined && (typeof v !== 'string' || !v)) {
       throw createError({ statusCode: 400, statusMessage: `Invalid ${name}` })
@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
     audioFileId: query.audioFileId,
     albumId: query.albumId as string | undefined,
     artistId: query.artistId as string | undefined,
+    genreId: query.genreId as string | undefined,
     limit: intParam(query.limit, 'limit', 1, 500),
     offset: intParam(query.offset, 'offset', 0, Number.MAX_SAFE_INTEGER),
   })

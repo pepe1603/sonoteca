@@ -94,6 +94,7 @@ describe('archivos que faltan', () => {
     expect(songRepository.getSongById(kept.song.id)).toBeDefined()
     expect([schema.audioFiles, schema.albums, schema.artists, schema.playlistSongs, schema.playHistory, schema.songGenres].map(count)).toEqual([1, 1, 1, 1, 1, 1])
     expect(playbackRepository.getPlaybackState()).toMatchObject({ songId: null, audioFileId: null, positionMs: 0 })
+    expect(genreRepository.listGenres()).toMatchObject([{ name: 'Rock', songCount: 1 }])
     expect(existsSync(kept.file.path)).toBe(true)
   })
 
