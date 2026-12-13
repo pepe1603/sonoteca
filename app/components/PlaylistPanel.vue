@@ -55,6 +55,7 @@ function setEntries(list: PlaylistEntry[]) {
 watch(openId, () => {
   entries.value = []
   editName.value = null
+  deleting.value = null
   load()
 })
 
@@ -104,14 +105,24 @@ function rename() {
   })
 }
 
+const deleting = ref<Playlist | null>(null)
+const deleteDialog = ref<HTMLDialogElement | null>(null)
+
+async function askDestroy() {
+  deleting.value = selected.value
+  await nextTick()
+  deleteDialog.value?.showModal()
+}
+
 function destroy() {
-  const playlist = selected.value!
-  if (!confirm(`¿Borrar la playlist «${playlist.name}»?`)) return
+  const playlist = deleting.value!
+  deleteDialog.value?.close()
   run('No se pudo borrar la playlist.', async () => {
     await $fetch(`/api/playlists/${playlist.id}`, { method: 'DELETE' })
     player.syncPlaylist(playlist.id, [])
     playlists.value = playlists.value.filter(p => p.id !== playlist.id)
     openId.value = null
+    focus('new-playlist')
   })
 }
 
@@ -161,7 +172,7 @@ onMounted(load)
         <button id="rename-button" type="button" class="btn" aria-haspopup="dialog" aria-label="Renombrar playlist" @click="startRename">
           <Pencil :size="16" :stroke-width="1.75" aria-hidden="true" /> Renombrar
         </button>
-        <button type="button" class="btn" aria-label="Borrar playlist" :disabled="busy" @click="destroy">
+        <button type="button" class="btn" aria-label="Borrar playlist" aria-haspopup="dialog" :disabled="busy" @click="askDestroy">
           <Trash2 :size="16" :stroke-width="1.75" aria-hidden="true" /> Borrar
         </button>
       </div>
@@ -175,7 +186,17 @@ onMounted(load)
         <p v-if="error" role="alert" class="msg err">{{ error }}</p>
       </dialog>
     </template>
-    <form v-else class="form" @submit.prevent="create">
+    <dialog v-if="deleting" ref="deleteDialog" class="sheet" aria-labelledby="delete-title" aria-describedby="delete-text" @close="deleting = null">
+      <h2 id="delete-title">¿Borrar «{{ deleting.name }}»?</h2>
+      <p id="delete-text" class="px-4 text-sm text-fg-2">La playlist se borra para siempre. Las canciones siguen en tu biblioteca.</p>
+      <div class="form justify-end">
+        <button type="button" class="btn" autofocus @click="deleteDialog?.close()">Cancelar</button>
+        <button type="button" class="btn btn-accent" @click="destroy">
+          <Trash2 :size="16" :stroke-width="1.75" aria-hidden="true" /> Borrar playlist
+        </button>
+      </div>
+    </dialog>
+    <form v-if="!selected" class="form" @submit.prevent="create">
       <input id="new-playlist" v-model="newName" class="input !w-auto flex-1" required placeholder="Nueva playlist" aria-label="Nombre de la nueva playlist">
       <button type="submit" class="btn btn-accent" :disabled="busy || loading" aria-label="Crear playlist">
         <Plus :size="16" :stroke-width="2" aria-hidden="true" /> Crear

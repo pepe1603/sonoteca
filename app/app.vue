@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Clock, Disc3, FolderOpen, Grid2x2, List, ListMusic, LogOut, MicVocal, Moon, Music, Search, Sun, Tags } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Clock, Disc3, FolderOpen, Grid2x2, ImagePlus, List, ListMusic, LogOut, MicVocal, Moon, Music, Search, Sun, Tags } from 'lucide-vue-next'
 import type { PlayerSong } from './composables/usePlayer'
 import { formatDuration } from './utils/format'
 import { filterAlbums, filterArtists } from './utils/library'
@@ -343,8 +343,9 @@ onMounted(() => {
               <template #art>
                 <Cover :id="album.id" :title="album.title" :has-artwork="album.hasArtwork" :version="album.updatedAt" />
               </template>
-              <label class="mt-2 block text-xs text-fg-2">Cambiar portada
-                <input type="file" class="mt-1 block max-w-full text-xs" accept="image/jpeg,image/png,image/webp,image/gif" :disabled="uploading" @change="changeCover">
+              <label class="btn mt-2 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent" :class="{ 'pointer-events-none opacity-40': uploading }">
+                <ImagePlus :size="16" :stroke-width="1.75" aria-hidden="true" /> {{ uploading ? 'Subiendo…' : 'Cambiar portada' }}
+                <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp,image/gif" :disabled="uploading" @change="changeCover">
               </label>
               <p v-if="coverError" role="alert" class="err mt-1 text-sm">{{ coverError }}</p>
             </SongDetail>
