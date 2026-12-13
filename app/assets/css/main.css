@@ -82,7 +82,8 @@
 }
 
 @layer components {
-  .glass { backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); }
+  /* sin prefijo a mano: el minificador borraba la propiedad estándar y el build lo añade solo */
+  .glass { backdrop-filter: blur(20px) saturate(180%); }
 
   .btn { @apply inline-flex items-center justify-center gap-2 rounded-full bg-elevated px-4 py-2 text-sm font-medium text-fg transition hover:brightness-110 active:scale-[.97] disabled:pointer-events-none disabled:opacity-40; }
   .btn-accent { @apply bg-accent text-white hover:bg-accent-hover; }
