@@ -31,6 +31,7 @@ const env = { ...process.env }
 beforeEach(() => {
   process.env.APP_PASSWORD = 'secret-pw'
   process.env.NODE_ENV = 'test'
+  process.env.TRUST_PROXY = '1'
   resetLoginLimiter()
 })
 afterEach(() => {
@@ -81,6 +82,11 @@ describe('login', () => {
     expect((await login({ password: 'x' }, '9.9.9.9')).status).toBe(429)
     expect((await login({ password: 'secret-pw' }, '9.9.9.9')).status).toBe(429)
     expect((await login({ password: 'secret-pw' }, '8.8.8.8')).status).toBe(200)
+  })
+  it('sin TRUST_PROXY no se elude el limite cambiando X-Forwarded-For', async () => {
+    delete process.env.TRUST_PROXY
+    for (let i = 0; i < 5; i++) await login({ password: 'x' }, `7.7.7.${i}`)
+    expect((await login({ password: 'x' }, '6.6.6.6')).status).toBe(429)
   })
   it('logout borra la cookie', async () => {
     const res = await handle(new Request('http://x/api/auth/logout', {

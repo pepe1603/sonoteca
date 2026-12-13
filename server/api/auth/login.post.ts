@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   if (typeof body?.password !== 'string') {
     throw createError({ statusCode: 400, statusMessage: 'Password is required' })
   }
-  const ip = getRequestIP(event, { xForwardedFor: true }) ?? 'unknown'
+  const ip = getRequestIP(event, { xForwardedFor: process.env.TRUST_PROXY === '1' }) ?? 'unknown'
   if (isLoginLimited(ip)) {
     throw createError({ statusCode: 429, statusMessage: 'Too many attempts' })
   }
