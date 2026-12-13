@@ -5,7 +5,7 @@ export type LibraryPathResult =
   | { ok: true, path: string }
   | { ok: false, status: 400 | 403, message: string }
 
-const isInside = (root: string, target: string) => {
+export const isInside = (root: string, target: string) => {
   const rel = relative(root, target)
   return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
 }

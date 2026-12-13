@@ -130,6 +130,8 @@ Todo `/api/**` exige sesión, salvo `POST /api/auth/login`.
 | POST | `/api/playback` | `{ songId, audioFileId, positionMs, volume, isPlaying, shuffle, repeatMode }` |
 | POST | `/api/scan` | `{ path, name? }`; escanea una carpeta dentro de `LIBRARY_ROOTS`; responde también `artwork` (portadas guardadas); 409 si ya hay un escaneo en curso |
 | GET | `/api/audio/:audioFileId/stream` | Audio con soporte Range |
+| GET | `/api/library/missing` | Vista previa de archivos que ya no existen (`missing`) y de los que no se pueden comprobar (`unknown`) |
+| DELETE | `/api/library/missing` | `{ audioFileIds }`; quita de la biblioteca los que siguen faltando; no toca el disco, no se puede deshacer (409 si hay un escaneo en curso) |
 | GET | `/api/folders` | Carpetas registradas y `roots` (`LIBRARY_ROOTS`) |
 | POST | `/api/folders/:id/scan` | Re-escanea una carpeta registrada (404 si no existe; 409 si ya hay un escaneo en curso) |
 | DELETE | `/api/folders/:id` | Quita la carpeta de la lista; no borra canciones ni archivos (404 si no existe) |
@@ -158,7 +160,7 @@ Qué protege:
 Límites:
 
 - Un solo usuario y una sola contraseña.
-- El rate limit toma la IP de `X-Forwarded-For`: detrás de un proxy este debe sobrescribir la cabecera, o un cliente puede falsearla y eludir el límite. El contador vive en memoria.
+- El rate limit usa la IP de la conexión. Detrás de un proxy, define `TRUST_PROXY=1` para usar `X-Forwarded-For`; el proxy debe sobrescribir esa cabecera. El contador vive en memoria.
 - Sin `SESSION_SECRET`, las sesiones se pierden al reiniciar.
 - La cookie es `secure` solo con `NODE_ENV=production`: fuera de localhost hace falta HTTPS.
 

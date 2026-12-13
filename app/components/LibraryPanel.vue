@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { MissingPreview } from '../../shared/types'
 import { scanErrorMessage, scanSummary, type ScanResult } from '../utils/scan'
 
 interface Folder { id: string, path: string, name: string | null, lastScannedAt: string | null }
@@ -13,6 +14,49 @@ const scanning = ref(false)
 const loadError = ref('')
 const error = ref('')
 const result = ref('')
+const preview = ref<MissingPreview | null>(null)
+const checking = ref(false)
+const cleaning = ref(false)
+const missingError = ref('')
+const cleaned = ref('')
+const busy = computed(() => scanning.value || checking.value || cleaning.value)
+
+async function findMissing() {
+  checking.value = true
+  missingError.value = ''
+  cleaned.value = ''
+  preview.value = null
+  try {
+    preview.value = await $fetch<MissingPreview>('/api/library/missing')
+  } catch (e) {
+    auth.expire(e)
+    missingError.value = 'No se pudo comprobar la biblioteca.'
+  } finally {
+    checking.value = false
+  }
+}
+
+async function removeMissing() {
+  const p = preview.value
+  if (!p || !confirm(`¿Quitar ${p.missing.length} archivo(s) de la biblioteca? Desaparecerán ${p.songsRemoved} canción(es), que salen de ${p.playlistsAffected} playlist(s) y del historial. No se borra ningún archivo del disco. Esta acción no se puede deshacer.`)) return
+  cleaning.value = true
+  missingError.value = ''
+  try {
+    const r = await $fetch<{ removedFiles: number, removedSongs: number }>('/api/library/missing', {
+      method: 'DELETE',
+      body: { audioFileIds: p.missing.map(f => f.audioFileId) },
+    })
+    preview.value = null
+    cleaned.value = `${r.removedFiles} archivo(s) quitados de la biblioteca, ${r.removedSongs} canción(es) eliminadas.`
+    emit('scanned')
+  } catch (e) {
+    auth.expire(e)
+    const status = (e as { statusCode?: number }).statusCode
+    missingError.value = status === 409 ? 'Ya hay un escaneo en curso.' : 'No se pudo limpiar la biblioteca.'
+  } finally {
+    cleaning.value = false
+  }
+}
 
 async function load() {
   loadError.value = ''
@@ -30,6 +74,8 @@ async function run(url: string, body?: object) {
   scanning.value = true
   error.value = ''
   result.value = ''
+  preview.value = null
+  cleaned.value = ''
   try {
     const r = await $fetch<ScanResult>(url, { method: 'POST', body })
     result.value = scanSummary(r)
@@ -68,7 +114,7 @@ onMounted(load)
     <label for="folder-path">Ruta de la carpeta</label>
     <input id="folder-path" v-model="path" type="text" list="folder-roots" :placeholder="roots[0] ?? '/ruta/a/tu/música'" required>
     <datalist id="folder-roots"><option v-for="r in roots" :key="r" :value="r" /></datalist>
-    <button type="submit" :disabled="scanning || !path.trim()">Añadir carpeta</button>
+    <button type="submit" :disabled="busy || !path.trim()">Añadir carpeta</button>
   </form>
   <p v-if="scanning" class="msg lib-msg" role="status">Escaneando…</p>
   <p v-else-if="result" class="msg lib-msg" role="status">{{ result }}</p>
@@ -78,13 +124,39 @@ onMounted(load)
   <ul v-else class="list">
     <li v-for="f in folders" :key="f.id" class="songrow">
       <div class="t lib-info"><strong>{{ f.name ?? f.path }}</strong><small>{{ f.path }}</small></div>
-      <button type="button" class="back" :disabled="scanning" :aria-label="`Re-escanear ${f.name ?? f.path}`" @click="rescan(f)">Re-escanear</button>
-      <button type="button" class="back" :disabled="scanning" :aria-label="`Quitar ${f.name ?? f.path}`" @click="remove(f)">Quitar</button>
+      <button type="button" class="back" :disabled="busy" :aria-label="`Re-escanear ${f.name ?? f.path}`" @click="rescan(f)">Re-escanear</button>
+      <button type="button" class="back" :disabled="busy" :aria-label="`Quitar ${f.name ?? f.path}`" @click="remove(f)">Quitar</button>
     </li>
   </ul>
+
+  <div class="form">
+    <button type="button" :disabled="busy" @click="findMissing">Buscar archivos que faltan</button>
+  </div>
+  <p v-if="checking" class="msg lib-msg" role="status">Comprobando archivos…</p>
+  <p v-else-if="cleaning" class="msg lib-msg" role="status">Quitando…</p>
+  <p v-else-if="cleaned" class="msg lib-msg" role="status">{{ cleaned }}</p>
+  <p v-if="missingError" role="alert" class="msg lib-msg err">{{ missingError }}</p>
+  <template v-if="preview">
+    <p v-if="preview.unknown.length" role="alert" class="msg lib-msg err">
+      {{ preview.unknown.length }} archivo(s) no se pueden comprobar (disco desconectado, carpeta vacía o inaccesible) y no se quitarán. Conecta el disco, o borra la carpeta si quedó vacía, y vuelve a buscar.
+    </p>
+    <p v-if="!preview.missing.length" class="msg lib-msg" role="status">No hay archivos que quitar.</p>
+    <template v-else>
+      <p class="msg lib-msg" role="status">
+        Faltan {{ preview.missing.length }} archivo(s). Desaparecerían del todo {{ preview.songsRemoved }} canción(es), presentes en {{ preview.playlistsAffected }} playlist(s). Si moviste archivos, re-escanea su carpeta nueva antes de limpiar para conservar playlists e historial.
+      </p>
+      <ul class="list">
+        <li v-for="m in preview.missing" :key="m.audioFileId" class="t lib-info lib-path"><strong>{{ m.title }}</strong><small>{{ m.path }}</small></li>
+      </ul>
+      <div class="form">
+        <button type="button" :disabled="busy" @click="removeMissing">Quitar {{ preview.missing.length }} de la biblioteca</button>
+      </div>
+    </template>
+  </template>
 </template>
 
 <style scoped>
 .lib-msg { padding: .5rem 1rem; text-align: left; }
 .lib-info { padding: .6rem 1rem; }
+.lib-path small { white-space: normal; overflow-wrap: anywhere; }
 </style>

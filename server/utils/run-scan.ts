@@ -6,6 +6,8 @@ import { resolveLibraryPath } from './library-path'
 
 let running = false
 
+export const isScanRunning = () => running
+
 export const libraryRoots = () =>
   (process.env.LIBRARY_ROOTS ?? '').split(':').filter((r) => r && isAbsolute(r))
 

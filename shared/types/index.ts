@@ -31,3 +31,18 @@ export interface ExtractedAudioMetadata {
   artwork?: Buffer
   artworkMime?: string
 }
+
+export interface MissingFile {
+  audioFileId: string
+  songId: string
+  title: string
+  artistName: string | null
+  path: string
+}
+
+export interface MissingPreview {
+  missing: MissingFile[]
+  unknown: MissingFile[]
+  songsRemoved: number
+  playlistsAffected: number
+}
