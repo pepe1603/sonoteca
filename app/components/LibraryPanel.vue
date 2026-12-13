@@ -38,9 +38,20 @@ async function findMissing() {
   }
 }
 
-async function removeMissing() {
+const pending = ref<{ title: string, text: string, confirmLabel: string, action: () => Promise<void> } | null>(null)
+
+function askRemoveMissing() {
   const p = preview.value
-  if (!p || !confirm(`¿Quitar ${p.missing.length} archivo(s) de la biblioteca? Desaparecerán ${p.songsRemoved} canción(es), que salen de ${p.playlistsAffected} playlist(s) y del historial. No se borra ningún archivo del disco. Esta acción no se puede deshacer.`)) return
+  if (!p) return
+  pending.value = {
+    title: `¿Quitar ${p.missing.length} archivo(s) de la biblioteca?`,
+    text: `Desaparecerán ${p.songsRemoved} canción(es), que salen de ${p.playlistsAffected} playlist(s) y del historial. No se borra ningún archivo del disco. Esta acción no se puede deshacer.`,
+    confirmLabel: 'Quitar de la biblioteca',
+    action: () => removeMissing(p),
+  }
+}
+
+async function removeMissing(p: MissingPreview) {
   cleaning.value = true
   missingError.value = ''
   try {
@@ -57,7 +68,13 @@ async function removeMissing() {
     missingError.value = status === 409 ? 'Ya hay un escaneo en curso.' : 'No se pudo limpiar la biblioteca.'
   } finally {
     cleaning.value = false
+    focusSearchButton()
   }
+}
+
+async function focusSearchButton() {
+  await nextTick()
+  document.getElementById('find-missing')?.focus()
 }
 
 async function load() {
@@ -95,13 +112,22 @@ async function run(url: string, body?: object) {
 const add = () => run('/api/scan', { path: path.value.trim() })
 const rescan = (f: Folder) => run(`/api/folders/${encodeURIComponent(f.id)}/scan`)
 
+function askRemove(f: Folder) {
+  pending.value = {
+    title: `¿Quitar «${f.name ?? f.path}» de la lista?`,
+    text: 'Las canciones y los archivos no se borran.',
+    confirmLabel: 'Quitar carpeta',
+    action: () => remove(f),
+  }
+}
+
 async function remove(f: Folder) {
-  if (!confirm(`¿Quitar "${f.name ?? f.path}" de la lista? Las canciones y los archivos no se borran.`)) return
   error.value = ''
   result.value = ''
   try {
     await $fetch(`/api/folders/${encodeURIComponent(f.id)}`, { method: 'DELETE' })
     await load()
+    focusSearchButton()
   } catch (e) {
     auth.expire(e)
     error.value = 'No se pudo quitar la carpeta.'
@@ -112,6 +138,7 @@ onMounted(load)
 </script>
 
 <template>
+  <ConfirmDialog v-if="pending" :title="pending.title" :text="pending.text" :confirm-label="pending.confirmLabel" @confirm="pending.action()" @close="pending = null" />
   <form class="mx-4 flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 lg:mx-8" @submit.prevent="add">
     <label for="folder-path" class="text-sm font-medium">Ruta de la carpeta</label>
     <div class="flex flex-wrap gap-2">
@@ -142,14 +169,14 @@ onMounted(load)
       <button type="button" class="btn" :disabled="busy" :aria-label="`Re-escanear ${f.name ?? f.path}`" @click="rescan(f)">
         <RefreshCw :size="16" :stroke-width="1.75" aria-hidden="true" /> Re-escanear
       </button>
-      <button type="button" class="btn" :disabled="busy" :aria-label="`Quitar ${f.name ?? f.path}`" @click="remove(f)">
+      <button type="button" class="btn" :disabled="busy" :aria-label="`Quitar ${f.name ?? f.path}`" aria-haspopup="dialog" @click="askRemove(f)">
         <Trash2 :size="16" :stroke-width="1.75" aria-hidden="true" /> Quitar
       </button>
     </li>
   </ul>
 
   <div class="form">
-    <button type="button" class="btn" :disabled="busy" @click="findMissing">
+    <button id="find-missing" type="button" class="btn" :disabled="busy" @click="findMissing">
       <Search :size="16" :stroke-width="2" aria-hidden="true" /> Buscar archivos que faltan
     </button>
   </div>
@@ -181,7 +208,7 @@ onMounted(load)
         </li>
       </ul>
       <div class="form">
-        <button type="button" class="btn btn-accent" :disabled="busy" @click="removeMissing">
+        <button type="button" class="btn btn-accent" :disabled="busy" aria-haspopup="dialog" @click="askRemoveMissing">
           <Trash2 :size="16" :stroke-width="2" aria-hidden="true" /> Quitar {{ preview.missing.length }} de la biblioteca
         </button>
       </div>
