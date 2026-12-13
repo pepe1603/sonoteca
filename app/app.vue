@@ -101,6 +101,7 @@ const genres = useRemote<GenreItem>('/api/genres')
 watch(albums.items, setArt)
 const shownAlbums = computed(() => filterAlbums(albums.items.value, q.value))
 const shownArtists = computed(() => filterArtists(artists.items.value, q.value))
+const emptyText = (what: string) => q.value.trim() ? `Sin resultados para «${q.value.trim()}».` : `No hay ${what}.`
 const hint = computed(() => TABS.find(t => t.id === tab.value)!.hint)
 
 watch(tab, (t) => {
@@ -323,7 +324,7 @@ onMounted(() => {
               {{ error }} <button type="button" class="btn" @click="load(true)">Reintentar</button>
             </p>
             <Skeleton v-else-if="loading && !songs.length" />
-            <p v-else-if="!songs.length" class="msg">No hay canciones.</p>
+            <p v-else-if="!songs.length" class="msg">{{ emptyText('canciones') }}</p>
 
             <ul v-if="songs.length" class="list">
               <li v-for="(s, i) in songs" :key="s.audioFileId">
@@ -354,7 +355,7 @@ onMounted(() => {
                 {{ albums.error.value }} <button type="button" class="btn" @click="albums.load()">Reintentar</button>
               </p>
               <Skeleton v-else-if="albums.loading.value && !albums.loaded.value" grid />
-              <p v-else-if="!shownAlbums.length" class="msg">No hay álbumes.</p>
+              <p v-else-if="!shownAlbums.length" class="msg">{{ emptyText('álbumes') }}</p>
               <AlbumGrid v-else :albums="shownAlbums" :view="albumView" @open="album = $event" />
             </template>
           </template>
@@ -366,7 +367,7 @@ onMounted(() => {
                 {{ artists.error.value }} <button type="button" class="btn" @click="artists.load()">Reintentar</button>
               </p>
               <Skeleton v-else-if="artists.loading.value" />
-              <p v-else-if="!shownArtists.length" class="msg">No hay artistas.</p>
+              <p v-else-if="!shownArtists.length" class="msg">{{ emptyText('artistas') }}</p>
               <ArtistList v-else :artists="shownArtists" @open="artist = $event" />
             </template>
           </template>
