@@ -2,8 +2,19 @@
 import type { PlayerSong } from '../composables/usePlayer'
 import { formatDuration } from '../utils/format'
 
-defineProps<{ song: PlayerSong, active: boolean }>()
+const props = defineProps<{ song: PlayerSong, active: boolean }>()
 defineEmits<{ play: [song: PlayerSong], add: [song: PlayerSong] }>()
+
+const player = usePlayer()
+const queued = ref(false)
+let timer: ReturnType<typeof setTimeout> | undefined
+
+function playNext() {
+  player.playNext(props.song)
+  queued.value = true
+  clearTimeout(timer)
+  timer = setTimeout(() => { queued.value = false }, 1500)
+}
 </script>
 
 <template>
@@ -23,6 +34,15 @@ defineEmits<{ play: [song: PlayerSong], add: [song: PlayerSong] }>()
       <span v-if="song.format" class="fmt">{{ song.format }}</span>
       <span class="dur">{{ formatDuration(song.durationMs) }}</span>
     </button>
+    <button
+      type="button"
+      class="ctl"
+      :disabled="!song.audioFileId"
+      title="Reproducir a continuación"
+      :aria-label="`Reproducir ${song.title} a continuación`"
+      @click="playNext"
+    >{{ queued ? '✓' : '⤵' }}</button>
+    <span role="status" class="sr">{{ queued ? `${song.title} sonará a continuación` : '' }}</span>
     <slot>
       <button
         type="button"

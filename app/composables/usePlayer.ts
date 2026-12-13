@@ -1,5 +1,5 @@
 import { listenTick, newListen } from '../utils/history'
-import { currentKey, keyOf, pickNext, pickPrev, type RepeatMode } from '../utils/queue'
+import { currentKey, insertNext, keyOf, pickNext, pickPrev, remember, removeKey, reshuffle, upcoming, type RepeatMode } from '../utils/queue'
 
 export interface PlayerSong {
   id: string
@@ -20,10 +20,31 @@ const volume = ref(70)
 const shuffle = ref(false)
 const repeatMode = ref<RepeatMode>('off')
 
-let queue: PlayerSong[] = []
+const queue = shallowRef<PlayerSong[]>([])
+const history = shallowRef<string[]>([])
+const ranks = new Map<string, number>()
 let browsed: PlayerSong[] = []
 let queuePlaylistId: string | null = null
-let history: string[] = []
+let edited = false
+let inserted = 0
+
+function rank(key: string) {
+  let r = ranks.get(key)
+  if (r === undefined) ranks.set(key, r = Math.random())
+  return r
+}
+
+const upNext = computed(() => {
+  const current = currentSong.value
+  if (!current) return { songs: [] as PlayerSong[], stops: false }
+  const order = { list: queue.value, current, shuffle: shuffle.value, repeatMode: repeatMode.value, history: history.value, rank }
+  const auto = repeatMode.value !== 'one'
+  let ids = upcoming({ ...order, auto })
+  const stops = auto && !ids.length
+  if (stops) ids = upcoming({ ...order, auto: false })
+  const byKey = new Map(queue.value.map(s => [keyOf(s), s]))
+  return { songs: ids.map(id => byKey.get(id)!), stops: stops && ids.length > 0 }
+})
 
 let audio: HTMLAudioElement | null = null
 let lastSave = 0
@@ -135,10 +156,12 @@ function reset() {
   durationMs.value = 0
   shuffle.value = false
   repeatMode.value = 'off'
-  queue = []
+  queue.value = []
   browsed = []
   queuePlaylistId = null
-  history = []
+  edited = false
+  history.value = []
+  ranks.clear()
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = null
     navigator.mediaSession.playbackState = 'none'
@@ -172,24 +195,24 @@ function setupMediaSession() {
   ms.setActionHandler('seekto', (d) => { if (d.seekTime != null) seek(d.seekTime * 1000) })
 }
 
-function go(song: PlayerSong, remember = true) {
+function go(song: PlayerSong, keep = true) {
   if (!audio) return
-  if (remember && currentSong.value) history = [...history, keyOf(currentSong.value)].slice(-500)
+  if (keep && currentSong.value) history.value = remember(history.value, keyOf(currentSong.value))
   load(song, 0)
   audio.play().catch(() => {})
 }
 
 function advance(auto: boolean) {
   const id = pickNext({
-    list: queue,
-    currentId: currentKey(queue, currentSong.value),
+    list: queue.value,
+    currentId: currentKey(queue.value, currentSong.value),
     shuffle: shuffle.value,
     repeatMode: repeatMode.value,
-    history,
+    history: history.value,
     auto,
-    rand: Math.random,
+    rank,
   })
-  const song = id && queue.find(s => keyOf(s) === id)
+  const song = auto && repeatMode.value === 'one' ? currentSong.value : id && queue.value.find(s => keyOf(s) === id)
   if (!song) return false
   go(song)
   return true
@@ -198,20 +221,20 @@ function advance(auto: boolean) {
 function prev() {
   if (!audio) return
   const r = pickPrev({
-    list: queue,
-    currentId: currentKey(queue, currentSong.value),
+    list: queue.value,
+    currentId: currentKey(queue.value, currentSong.value),
     shuffle: shuffle.value,
-    history,
+    history: history.value,
     positionMs: positionMs.value,
   })
-  const song = 'id' in r ? queue.find(s => keyOf(s) === r.id) : undefined
+  const song = 'id' in r ? queue.value.find(s => keyOf(s) === r.id) : undefined
   if (!song) {
     audio.currentTime = 0
     positionMs.value = 0
     saveSoon()
     return
   }
-  if (shuffle.value) history = history.slice(0, -1)
+  if (shuffle.value) history.value = history.value.slice(0, -1)
   go(song, false)
 }
 
@@ -225,25 +248,45 @@ function seek(ms: number) {
 export function usePlayer() {
   function setQueue(list: PlayerSong[]) {
     browsed = list
-    if (!queuePlaylistId) queue = list
+    if (!queuePlaylistId && !edited) queue.value = list
   }
 
   function play(song: PlayerSong) {
     queuePlaylistId = null
-    queue = browsed
+    edited = false
+    queue.value = browsed
     go(song)
   }
 
   function playPlaylist(playlistId: string, list: PlayerSong[], song: PlayerSong) {
     queuePlaylistId = playlistId
-    queue = list
+    edited = false
+    queue.value = list
     go(song)
   }
 
   function syncPlaylist(playlistId: string, list: PlayerSong[]) {
     if (queuePlaylistId !== playlistId) return
     if (!list.length) queuePlaylistId = null
-    queue = list.length ? list : browsed
+    queue.value = list.length ? list : browsed
+  }
+
+  function edit(list: PlayerSong[]) {
+    edited = true
+    queuePlaylistId = null
+    queue.value = list
+  }
+
+  function playNext(song: PlayerSong) {
+    if (!currentSong.value) return play(song)
+    const entryId = `queued-${++inserted}`
+    ranks.set(entryId, -inserted)
+    edit(insertNext(queue.value, currentSong.value, song, entryId))
+  }
+
+  function removeFromQueue(song: PlayerSong) {
+    history.value = history.value.filter(k => k !== keyOf(song))
+    edit(removeKey(queue.value, keyOf(song)))
   }
 
   function toggle() {
@@ -253,8 +296,9 @@ export function usePlayer() {
   }
 
   function toggleShuffle() {
+    reshuffle(ranks, currentSong.value ? [...history.value, keyOf(currentSong.value)] : history.value)
     shuffle.value = !shuffle.value
-    history = []
+    history.value = []
     saveSoon()
   }
 
@@ -269,5 +313,5 @@ export function usePlayer() {
     saveSoon()
   }
 
-  return { currentSong, isPlaying, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, playPlaylist, syncPlaylist, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
+  return { currentSong, isPlaying, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, playPlaylist, syncPlaylist, upNext, jump: go, playNext, removeFromQueue, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
 }

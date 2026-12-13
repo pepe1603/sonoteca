@@ -34,6 +34,7 @@ const tab = ref<Tab>('songs')
 const album = ref<AlbumItem | null>(null)
 const artist = ref<ArtistItem | null>(null)
 const adding = ref<PlayerSong | null>(null)
+const queueOpen = ref(false)
 const uploading = ref(false)
 const coverError = ref('')
 
@@ -174,6 +175,7 @@ watch(authed, (ok) => {
     q.value = ''
     tab.value = 'songs'
     adding.value = null
+    queueOpen.value = false
     albums.clear()
     artists.clear()
     hasMore.value = false
@@ -278,6 +280,7 @@ onMounted(auth.check)
   </main>
 
   <AddToPlaylist v-if="adding" :song="adding" @close="adding = null" />
+  <QueuePanel v-if="queueOpen" @close="queueOpen = false" />
 
   <footer class="bar">
     <div class="now">
@@ -295,6 +298,7 @@ onMounted(auth.check)
     <button type="button" class="ctl" :disabled="!currentSong" aria-label="Siguiente" @click="player.next()">⏭</button>
     <button type="button" class="ctl" :class="{ on: shuffle }" :aria-pressed="shuffle" aria-label="Aleatorio" @click="player.toggleShuffle()">🔀</button>
     <button type="button" class="ctl" :class="{ on: repeatMode !== 'off' }" :aria-label="repeatLabel[repeatMode]" @click="player.cycleRepeat()">{{ repeatMode === 'one' ? '🔂' : '🔁' }}</button>
+    <button type="button" class="back" aria-haspopup="dialog" @click="queueOpen = true">Cola</button>
     <span class="dur">{{ formatDuration(positionMs) }}</span>
     <input
       class="seek"
@@ -351,6 +355,7 @@ main { padding: 0 0 7rem; max-width: 900px; margin: 0 auto; }
 .t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .t strong, .t small, .now strong, .now small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 small { color: #aaa; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fmt { font-size: .75rem; padding: .1rem .4rem; border: 1px solid #444; border-radius: 4px; text-transform: uppercase; color: #aaa; }
 .dur { font-variant-numeric: tabular-nums; color: #aaa; font-size: .85rem; }
 .tabs { display: flex; flex-wrap: wrap; gap: .25rem; padding: .5rem 1rem; }
@@ -373,6 +378,7 @@ dialog { width: min(24rem, calc(100vw - 2rem)); max-height: 80vh; padding: 0; bo
 dialog::backdrop { background: rgb(0 0 0 / .6); }
 dialog h2 { margin: 0; padding: 1rem 1rem .5rem; font-size: 1.1rem; overflow-wrap: anywhere; }
 dialog .msg { padding: .5rem 1rem; }
+dialog h3 { margin: 0; font-size: 1rem; }
 .more button, .msg button, .form button { padding: .5rem 1rem; border-radius: 6px; border: 1px solid #444; background: #222; color: inherit; cursor: pointer; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .6rem 1rem; background: #181818; border-top: 1px solid #333; }
 .now { display: flex; flex-direction: column; flex: 1 1 10rem; min-width: 0; }

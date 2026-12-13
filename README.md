@@ -18,6 +18,7 @@ Funciona hoy:
 - Navegación por álbumes y artistas.
 - Reproducción con streaming HTTP Range y controles del sistema (Media Session).
 - Cola a partir de la lista que estás viendo, aleatorio y repetir (toda la lista o una canción).
+- Vista de cola «A continuación»: saltar a una canción, quitarla y «reproducir a continuación» desde cualquier fila.
 - Carátulas extraídas al escanear y subida manual.
 - Escuchadas recientemente: una canción entra tras 30 s escuchados o la mitad de su duración, lo que ocurra antes.
 - Guardado y restauración de la última canción, posición, volumen, aleatorio y repetir.
@@ -28,7 +29,6 @@ Funciona hoy:
 
 Falta:
 
-- Ver y editar la cola.
 - UI de géneros.
 - Despliegue documentado.
 
@@ -172,7 +172,7 @@ Límites:
 - Si ya escaneaste, el scan salta por `path`: filas antiguas no se actualizan al cambiar el extractor de metadata.
 - Sin etiqueta `albumartist`, una recopilación con artistas distintos queda partida en varios álbumes. Los álbumes ya fusionados no se separan al reescanear.
 
-Roadmap corto: vista de cola, UI de géneros, documentar el despliegue.
+Roadmap corto: UI de géneros, documentar el despliegue.
 
 ## Despliegue
 
