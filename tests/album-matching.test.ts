@@ -72,6 +72,19 @@ describe('agrupacion de albumes', () => {
     expect(albumCount(songs)).toBe(1)
   })
 
+  it('al re-escanear asigna album solo a las canciones que no tenian', async () => {
+    const [sin, con] = await scanTracks(
+      { album: '', artist: 'Ana' },
+      { album: 'Original', artist: 'Ana' },
+    )
+    expect(sin!.albumId).toBeNull()
+    tracks.set(`${n - 1}.mp3`, { album: 'Nuevo - Single', artist: 'Ana' })
+    tracks.set(`${n}.mp3`, { album: 'Otro', artist: 'Ana' })
+    await scanFolder(dirs.at(-1)!)
+    expect(albumRepository.getAlbumById(songRepository.getSongById(sin!.id)!.albumId!)!.title).toBe('Nuevo - Single')
+    expect(songRepository.getSongById(con!.id)!.albumId).toBe(con!.albumId)
+  })
+
   it('separa homonimos por albumArtist', async () => {
     const songs = await scanTracks(
       { album: 'Tada Koe Hitotsu - Single', albumArtist: 'さとり' },

@@ -32,6 +32,24 @@ export async function storeArtworkFor(albumId: string | null | undefined, metada
   }
 }
 
+function findOrCreateArtistAndAlbum(metadata: ExtractedAudioMetadata) {
+  const artist = metadata.artist?.[0]
+    ? artistRepository.findOrCreateArtist(metadata.artist[0])
+    : undefined
+  const albumArtist = metadata.album && metadata.albumArtist?.[0]
+    ? artistRepository.findOrCreateArtist(metadata.albumArtist[0])
+    : artist
+  const album = metadata.album
+    ? albumRepository.findOrCreateAlbum({
+        title: metadata.album,
+        artistId: albumArtist?.id ?? null,
+        artistName: albumArtist?.name ?? null,
+        year: metadata.year ?? null,
+      })
+    : undefined
+  return { artist, album }
+}
+
 function getFormatFromExtension(ext: string): AudioFormat | null {
   const lower = ext.toLowerCase().replace('.', '')
   if (SUPPORTED_FORMATS.includes(lower as AudioFormat)) {
@@ -72,7 +90,12 @@ export async function scanFolder(folderPath: string): Promise<ScanResult> {
           if (existingFile) {
             result.skipped++
             const existingSong = songRepository.getSongById(existingFile.songId)
-            if (await storeArtworkFor(existingSong?.albumId, metadata)) result.artwork++
+            let albumId = existingSong?.albumId
+            if (existingSong && !albumId && metadata.album) {
+              albumId = findOrCreateArtistAndAlbum(metadata).album!.id
+              songRepository.setSongAlbum(existingSong.id, albumId)
+            }
+            if (await storeArtworkFor(albumId, metadata)) result.artwork++
             continue
           }
 
@@ -84,20 +107,7 @@ export async function scanFolder(folderPath: string): Promise<ScanResult> {
             if (await storeArtworkFor(songRepository.getSongById(songId)?.albumId, metadata)) result.artwork++
             result.duplicates++
           } else {
-            const artist = metadata.artist?.[0]
-              ? artistRepository.findOrCreateArtist(metadata.artist[0])
-              : undefined
-            const albumArtist = metadata.album && metadata.albumArtist?.[0]
-              ? artistRepository.findOrCreateArtist(metadata.albumArtist[0])
-              : artist
-            const album = metadata.album
-              ? albumRepository.findOrCreateAlbum({
-                  title: metadata.album,
-                  artistId: albumArtist?.id ?? null,
-                  artistName: albumArtist?.name ?? null,
-                  year: metadata.year ?? null,
-                })
-              : undefined
+            const { artist, album } = findOrCreateArtistAndAlbum(metadata)
 
             const song = songRepository.createSong({
               title: metadata.title,

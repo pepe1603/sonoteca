@@ -56,6 +56,10 @@ export function getSongById(id: string): SongRow | undefined {
   return db.select().from(songs).where(eq(songs.id, id)).get()
 }
 
+export function setSongAlbum(songId: string, albumId: string): void {
+  db.update(songs).set({ albumId, updatedAt: new Date() }).where(eq(songs.id, songId)).run()
+}
+
 export function setSongGenres(songId: string, genreIds: string[]): void {
   for (const genreId of genreIds) {
     db.insert(songGenres).values({ songId, genreId }).onConflictDoNothing().run()
