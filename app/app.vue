@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Clock, Disc3, FolderOpen, Grid2x2, ImagePlus, List, ListMusic, LogOut, MicVocal, Moon, Music, Search, Sun, Tags } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Clock, Disc3, FolderOpen, Grid2x2, ImagePlus, List, ListMusic, LogOut, MicVocal, Moon, Music, Search, Settings, Sun, Tags } from 'lucide-vue-next'
 import type { PlayerSong } from './composables/usePlayer'
 import { formatDuration } from './utils/format'
 import { filterAlbums, filterArtists } from './utils/library'
@@ -307,11 +307,16 @@ onMounted(() => {
             <button v-if="tab === 'albums' && !album" type="button" class="icon-btn" :aria-label="albumView === 'grid' ? 'Ver como lista' : 'Ver como cuadrícula'" @click="albumView = albumView === 'grid' ? 'list' : 'grid'">
               <component :is="albumView === 'grid' ? List : Grid2x2" :size="18" :stroke-width="1.75" />
             </button>
-            <button type="button" class="icon-btn" :aria-label="theme === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'" @click="toggleTheme">
-              <component :is="theme === 'dark' ? Sun : Moon" :size="18" :stroke-width="1.75" />
-            </button>
             <button type="button" class="icon-btn" aria-label="Cola" aria-haspopup="dialog" @click="queueOpen = true"><ListMusic :size="18" :stroke-width="1.75" /></button>
-            <button type="button" class="icon-btn" aria-label="Salir" title="Salir" @click="logout"><LogOut :size="18" :stroke-width="1.75" /></button>
+            <button type="button" class="icon-btn" aria-label="Ajustes" title="Ajustes" popovertarget="settings"><Settings :size="18" :stroke-width="1.75" /></button>
+            <div id="settings" popover aria-label="Ajustes" class="glass inset-auto right-3 top-[calc(3.5rem+env(safe-area-inset-top))] m-0 w-56 rounded-xl border border-line bg-modal p-1 text-fg shadow-lg lg:right-8">
+              <button type="button" class="row text-sm" popovertarget="settings" popovertargetaction="hide" @click="toggleTheme">
+                <component :is="theme === 'dark' ? Sun : Moon" :size="18" :stroke-width="1.75" aria-hidden="true" /> {{ theme === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro' }}
+              </button>
+              <button type="button" class="row text-sm" popovertarget="settings" popovertargetaction="hide" @click="logout">
+                <LogOut :size="18" :stroke-width="1.75" aria-hidden="true" /> Cerrar sesión
+              </button>
+            </div>
           </div>
           <div v-if="!album && !artist && hint" class="px-4 pb-2 lg:hidden">
             <input v-model="q" data-search type="search" class="input" :placeholder="hint" :aria-label="hint">
