@@ -7,32 +7,27 @@ interface Folder { id: string, path: string, name: string | null, lastScannedAt:
 
 const emit = defineEmits<{ scanned: [] }>()
 const auth = useAuth()
+const toast = useToast()
 
 const folders = ref<Folder[]>([])
 const roots = ref<string[]>([])
 const path = ref('')
 const scanning = ref(false)
 const loadError = ref('')
-const error = ref('')
-const result = ref('')
 const preview = ref<MissingPreview | null>(null)
 const checking = ref(false)
 const cleaning = ref(false)
-const missingError = ref('')
-const cleaned = ref('')
 const busy = computed(() => scanning.value || checking.value || cleaning.value)
 const note = 'flex items-start gap-2 px-4 py-2 text-sm lg:px-8'
 
 async function findMissing() {
   checking.value = true
-  missingError.value = ''
-  cleaned.value = ''
   preview.value = null
   try {
     preview.value = await $fetch<MissingPreview>('/api/library/missing')
   } catch (e) {
     auth.expire(e)
-    missingError.value = 'No se pudo comprobar la biblioteca.'
+    toast.error('No se pudo comprobar la biblioteca.', findMissing)
   } finally {
     checking.value = false
   }
@@ -53,19 +48,19 @@ function askRemoveMissing() {
 
 async function removeMissing(p: MissingPreview) {
   cleaning.value = true
-  missingError.value = ''
   try {
     const r = await $fetch<{ removedFiles: number, removedSongs: number }>('/api/library/missing', {
       method: 'DELETE',
       body: { audioFileIds: p.missing.map(f => f.audioFileId) },
     })
     preview.value = null
-    cleaned.value = `${r.removedFiles} archivo(s) quitados de la biblioteca, ${r.removedSongs} canción(es) eliminadas.`
+    toast.success(`${r.removedFiles} archivo(s) quitados de la biblioteca, ${r.removedSongs} canción(es) eliminadas.`)
     emit('scanned')
   } catch (e) {
     auth.expire(e)
     const status = (e as { statusCode?: number }).statusCode
-    missingError.value = status === 409 ? 'Ya hay un escaneo en curso.' : 'No se pudo limpiar la biblioteca.'
+    if (status === 409) toast.warning('Ya hay un escaneo en curso.', () => removeMissing(p))
+    else toast.error('No se pudo limpiar la biblioteca.', () => removeMissing(p))
   } finally {
     cleaning.value = false
     focusSearchButton()
@@ -91,19 +86,17 @@ async function load() {
 
 async function run(url: string, body?: object) {
   scanning.value = true
-  error.value = ''
-  result.value = ''
   preview.value = null
-  cleaned.value = ''
   try {
     const r = await $fetch<ScanResult>(url, { method: 'POST', body })
-    result.value = scanSummary(r)
+    toast.success(scanSummary(r))
     path.value = ''
     await load()
     emit('scanned')
   } catch (e) {
     auth.expire(e)
-    error.value = scanErrorMessage((e as { statusCode?: number, status?: number }).statusCode ?? (e as { status?: number }).status)
+    const status = (e as { statusCode?: number, status?: number }).statusCode ?? (e as { status?: number }).status
+    toast[status === 409 ? 'warning' : 'error'](scanErrorMessage(status), () => run(url, body))
   } finally {
     scanning.value = false
   }
@@ -122,15 +115,14 @@ function askRemove(f: Folder) {
 }
 
 async function remove(f: Folder) {
-  error.value = ''
-  result.value = ''
   try {
     await $fetch(`/api/folders/${encodeURIComponent(f.id)}`, { method: 'DELETE' })
     await load()
+    toast.success('Carpeta quitada.')
     focusSearchButton()
   } catch (e) {
     auth.expire(e)
-    error.value = 'No se pudo quitar la carpeta.'
+    toast.error('No se pudo quitar la carpeta.', () => remove(f))
   }
 }
 
@@ -151,12 +143,6 @@ onMounted(load)
   </form>
   <p v-if="scanning" :class="note" class="text-fg-2" role="status">
     <RefreshCw :size="16" :stroke-width="2" class="mt-0.5 shrink-0 animate-spin" aria-hidden="true" /> Escaneando…
-  </p>
-  <p v-else-if="result" :class="note" class="text-success" role="status">
-    <CircleCheck :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" /> {{ result }}
-  </p>
-  <p v-if="error" role="alert" :class="note" class="text-error">
-    <CircleAlert :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" /> {{ error }}
   </p>
   <p v-if="loadError" role="alert" :class="note" class="text-error">
     <CircleAlert :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" /> {{ loadError }} <button type="button" class="btn" @click="load()">Reintentar</button>
@@ -182,12 +168,6 @@ onMounted(load)
   </div>
   <p v-if="checking" :class="note" class="text-fg-2" role="status">Comprobando archivos…</p>
   <p v-else-if="cleaning" :class="note" class="text-fg-2" role="status">Quitando…</p>
-  <p v-else-if="cleaned" :class="note" class="text-success" role="status">
-    <CircleCheck :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" /> {{ cleaned }}
-  </p>
-  <p v-if="missingError" role="alert" :class="note" class="text-error">
-    <CircleAlert :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" /> {{ missingError }}
-  </p>
   <template v-if="preview">
     <p v-if="preview.unknown.length" role="alert" :class="note" class="text-warning">
       <TriangleAlert :size="16" :stroke-width="2" class="mt-0.5 shrink-0" aria-hidden="true" />

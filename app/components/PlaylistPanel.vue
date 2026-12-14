@@ -5,6 +5,7 @@ import { moveEntry, toPlayerSong, type PlaylistEntry } from '../utils/playlist'
 
 const player = usePlayer()
 const auth = useAuth()
+const toast = useToast()
 const { currentSong } = player
 const { playlists, loadPlaylists } = usePlaylists()
 
@@ -59,27 +60,31 @@ watch(openId, () => {
   load()
 })
 
-async function run(message: string, action: () => Promise<void>) {
+async function run(message: string, action: () => Promise<string | void>, canRetry = false) {
   if (busy.value) return
   busy.value = true
   error.value = ''
   try {
-    await action()
+    const done = await action()
+    if (done) toast.success(done)
   } catch (e) {
     auth.expire(e)
-    error.value = message
+    if (editName.value !== null) error.value = message
+    else toast.error(message, canRetry ? () => run(message, action, true) : undefined)
   } finally {
     busy.value = false
   }
 }
 
 function create() {
-  if (!newName.value.trim()) return
+  const name = newName.value
+  if (!name.trim()) return
   run('No se pudo crear la playlist.', async () => {
-    const created = await $fetch<Playlist>('/api/playlists', { method: 'POST', body: { name: newName.value } })
+    const created = await $fetch<Playlist>('/api/playlists', { method: 'POST', body: { name } })
     playlists.value.push({ id: created.id, name: created.name, songCount: 0 })
-    newName.value = ''
-  })
+    if (newName.value === name) newName.value = ''
+    return `Playlist «${created.name}» creada.`
+  }, true)
 }
 
 async function startRename() {
@@ -102,6 +107,7 @@ function rename() {
     const updated = await $fetch<Playlist>(`/api/playlists/${playlist.id}`, { method: 'PATCH', body: { name: editName.value } })
     playlist.name = updated.name
     if (selected.value?.id === playlist.id) stopRename()
+    return `Playlist renombrada a «${updated.name}».`
   })
 }
 
@@ -113,9 +119,10 @@ function destroy() {
     await $fetch(`/api/playlists/${playlist.id}`, { method: 'DELETE' })
     player.syncPlaylist(playlist.id, [])
     playlists.value = playlists.value.filter(p => p.id !== playlist.id)
-    openId.value = null
+    if (openId.value === playlist.id) openId.value = null
     focus('new-playlist')
-  })
+    return `Playlist «${playlist.name}» borrada.`
+  }, true)
 }
 
 async function focus(...ids: string[]) {
@@ -145,7 +152,7 @@ function remove(index: number) {
     setEntries(entries.value.filter(e => e.id !== entry.id))
     const next = entries.value[Math.min(index, entries.value.length - 1)]
     focus(next ? `remove-${next.id}` : 'playlist-back')
-  })
+  }, true)
 }
 
 onMounted(load)
@@ -193,7 +200,6 @@ onMounted(load)
       </button>
     </form>
 
-    <p v-if="error && editName === null" role="alert" class="msg err">{{ error }}</p>
     <p v-if="loadError" role="alert" class="msg err">
       {{ loadError }} <button type="button" class="btn" @click="load">Reintentar</button>
     </p>

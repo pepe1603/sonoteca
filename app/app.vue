@@ -11,6 +11,7 @@ interface GenreItem { id: string, name: string, songCount: number }
 const PAGE = 100
 const player = usePlayer()
 const auth = useAuth()
+const toast = useToast()
 const { authed } = auth
 const { currentSong } = player
 const { theme, init: initTheme, toggle: toggleTheme } = useTheme()
@@ -47,7 +48,6 @@ const playlistId = ref<string | null>(null)
 const albumView = ref<'grid' | 'list'>('grid')
 const scroller = ref<HTMLElement | null>(null)
 const uploading = ref(false)
-const coverError = ref('')
 
 function useRemote<T>(url: string) {
   const items = ref<T[]>([])
@@ -77,21 +77,24 @@ function useRemote<T>(url: string) {
 }
 const albums = useRemote<AlbumItem>('/api/albums')
 
-async function changeCover(e: Event) {
+function changeCover(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
   const current = album.value
   input.value = ''
-  if (!file || !current) return
+  if (file && current) uploadCover(current, file)
+}
+
+async function uploadCover(target: AlbumItem, file: File) {
   uploading.value = true
-  coverError.value = ''
   try {
-    await $fetch(`/api/albums/${encodeURIComponent(current.id)}/artwork`, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } })
+    await $fetch(`/api/albums/${encodeURIComponent(target.id)}/artwork`, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } })
     await albums.load()
-    album.value = albums.items.value.find((a) => a.id === current.id) ?? current
+    if (album.value?.id === target.id) album.value = albums.items.value.find((a) => a.id === target.id) ?? target
+    toast.success('Portada actualizada.')
   } catch (err) {
     auth.expire(err)
-    coverError.value = 'No se pudo cambiar la portada.'
+    toast.error('No se pudo cambiar la portada.', () => uploadCover(target, file))
   } finally {
     uploading.value = false
   }
@@ -242,8 +245,11 @@ async function submit() {
 }
 
 async function logout() {
-  player.reset()
-  await auth.logout()
+  try {
+    await auth.logout()
+  } catch {
+    toast.error('No se pudo cerrar la sesión.', logout)
+  }
 }
 
 watch(authed, (ok) => {
@@ -254,6 +260,7 @@ watch(authed, (ok) => {
     loadPlaylists().catch(auth.expire)
   } else {
     req++
+    toast.clear()
     player.reset()
     songs.value = []
     q.value = ''
@@ -279,6 +286,8 @@ onMounted(() => {
 </script>
 
 <template>
+  <Toasts />
+
   <div v-if="authed === false" class="flex min-h-dvh items-center justify-center p-4">
     <form class="flex w-full max-w-xs flex-col gap-3" @submit.prevent="submit">
       <Music :size="44" :stroke-width="1.75" class="self-center text-accent" aria-hidden="true" />
@@ -354,7 +363,6 @@ onMounted(() => {
                 <ImagePlus :size="16" :stroke-width="1.75" aria-hidden="true" /> {{ uploading ? 'Subiendo…' : 'Cambiar portada' }}
                 <input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp,image/gif" :disabled="uploading" @change="changeCover">
               </label>
-              <p v-if="coverError" role="alert" class="err mt-1 text-sm">{{ coverError }}</p>
             </SongDetail>
             <template v-else>
               <p v-if="albums.error.value" role="alert" class="msg err">

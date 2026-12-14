@@ -31,7 +31,11 @@ export function useAuth() {
   }
 
   async function logout() {
-    await $fetch('/api/auth/logout', { method: 'POST' }).catch(() => {})
+    try {
+      await $fetch('/api/auth/logout', { method: 'POST' })
+    } catch (e) {
+      if (statusOf(e) !== 401) throw e
+    }
     authed.value = false
   }
 

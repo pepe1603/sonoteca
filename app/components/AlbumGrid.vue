@@ -10,12 +10,11 @@ defineEmits<{ open: [album: AlbumItem] }>()
 
 const player = usePlayer()
 const auth = useAuth()
-const error = ref('')
+const toast = useToast()
 let req = 0
 
 async function playAlbum(album: AlbumItem) {
   const id = ++req
-  error.value = ''
   try {
     const list = byTrack(await $fetch<PlayerSong[]>('/api/songs', { query: { albumId: album.id, limit: 500 } }))
     if (id !== req || !list.length) return
@@ -23,14 +22,13 @@ async function playAlbum(album: AlbumItem) {
     player.play(list[0]!)
   } catch (e) {
     auth.expire(e)
-    if (id === req) error.value = `No se pudo reproducir ${album.title}.`
+    if (id === req) toast.error(`No se pudo reproducir ${album.title}.`, () => playAlbum(album))
   }
 }
 </script>
 
 <template>
   <div>
-    <p v-if="error" role="alert" class="msg err">{{ error }}</p>
     <ul v-if="view === 'grid'" class="grid grid-cols-2 gap-4 px-4 py-3 sm:grid-cols-3 lg:grid-cols-4 lg:px-8 xl:grid-cols-5">
       <li v-for="a in albums" :key="a.id" class="group relative min-w-0">
         <button type="button" class="flex w-full min-w-0 flex-col rounded-xl text-left" @click="$emit('open', a)">

@@ -7,13 +7,13 @@ const props = defineProps<{ song: PlayerSong }>()
 defineEmits<{ close: [] }>()
 
 const auth = useAuth()
+const toast = useToast()
 const dialog = ref<HTMLDialogElement | null>(null)
 const { playlists, loadPlaylists } = usePlaylists()
 const loading = ref(true)
 const busy = ref(false)
 const loadError = ref('')
 const error = ref('')
-const status = ref('')
 const name = ref('')
 
 async function load() {
@@ -33,7 +33,6 @@ async function run(action: () => Promise<void>) {
   if (busy.value) return
   busy.value = true
   error.value = ''
-  status.value = ''
   try {
     await action()
   } catch (e) {
@@ -47,7 +46,8 @@ async function run(action: () => Promise<void>) {
 async function addTo(p: Playlist) {
   await $fetch(`/api/playlists/${p.id}/songs`, { method: 'POST', body: { songId: props.song.id } })
   p.songCount++
-  status.value = `Añadida a ${p.name}.`
+  toast.success(`Añadida a ${p.name}.`)
+  dialog.value?.close()
 }
 
 function createAndAdd() {
@@ -90,7 +90,6 @@ onMounted(() => {
       </button>
     </form>
     <p v-if="error" role="alert" class="msg err">{{ error }}</p>
-    <p role="status" class="px-4 text-center text-sm text-success">{{ status }}</p>
     <form method="dialog" class="form justify-end">
       <button type="submit" class="btn">
         <X :size="16" :stroke-width="2" aria-hidden="true" /> Cerrar
