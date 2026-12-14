@@ -56,6 +56,10 @@ export function getSongById(id: string): SongRow | undefined {
   return db.select().from(songs).where(eq(songs.id, id)).get()
 }
 
+export function setSongTitle(songId: string, title: string): void {
+  db.update(songs).set({ title, updatedAt: new Date() }).where(eq(songs.id, songId)).run()
+}
+
 export function setSongAlbum(songId: string, albumId: string): void {
   db.update(songs).set({ albumId, updatedAt: new Date() }).where(eq(songs.id, songId)).run()
 }

@@ -1,3 +1,4 @@
+import { extname, basename } from 'node:path'
 import { parseFile } from 'music-metadata'
 import type { ExtractedAudioMetadata } from '../../shared/types'
 
@@ -6,7 +7,7 @@ export async function extractMetadata(filePath: string): Promise<ExtractedAudioM
   const picture = metadata.common.picture?.[0]
   
   return {
-    title: metadata.common.title || 'Unknown Title',
+    title: metadata.common.title?.trim() || basename(filePath, extname(filePath)),
     artist: metadata.common.artists || (metadata.common.artist ? [metadata.common.artist] : undefined),
     album: metadata.common.album || undefined,
     albumArtist: metadata.common.albumartist ? [metadata.common.albumartist] : undefined,

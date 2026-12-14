@@ -92,6 +92,7 @@ export async function scanFolder(folderPath: string): Promise<ScanResult> {
             result.skipped++
             const existingSong = songRepository.getSongById(existingFile.songId)
             let albumId = existingSong?.albumId
+            if (existingSong?.title === 'Unknown Title') songRepository.setSongTitle(existingSong.id, metadata.title)
             if (existingSong && !albumId && metadata.album) {
               albumId = findOrCreateArtistAndAlbum(metadata).album!.id
               songRepository.setSongAlbum(existingSong.id, albumId)
