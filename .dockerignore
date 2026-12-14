@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+node_modules
+.output
+.nuxt
+.data
+*.db
+*.db-*
+music
+test-music
+musica-temp

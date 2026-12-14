@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, createRouter, defineEventHandler, toWebHandler } from 'h3'
-import { signSession, verifySession, resetLoginLimiter } from '../server/utils/auth'
+import { signSession, verifySession, resetLoginLimiter, sessionCookieOptions } from '../server/utils/auth'
 import loginHandler from '../server/api/auth/login.post'
 import logoutHandler from '../server/api/auth/logout.post'
 import meHandler from '../server/api/auth/me.get'
@@ -120,5 +120,19 @@ describe('middleware', () => {
   it('sin APP_PASSWORD: dev libre', async () => {
     delete process.env.APP_PASSWORD
     expect((await get('/api/songs')).status).toBe(200)
+  })
+})
+
+describe('cookie de sesion', () => {
+  it.each([
+    ['production', undefined, true],
+    ['production', 'false', false],
+    ['production', 'no', true],
+    ['development', undefined, false],
+  ])('NODE_ENV=%s COOKIE_SECURE=%s → secure %s', (env, flag, secure) => {
+    vi.stubEnv('NODE_ENV', env)
+    if (flag !== undefined) vi.stubEnv('COOKIE_SECURE', flag)
+    expect(sessionCookieOptions().secure).toBe(secure)
+    vi.unstubAllEnvs()
   })
 })

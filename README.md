@@ -31,6 +31,21 @@ Falta:
 
 - Probar el despliegue en un VPS o servidor real.
 
+## Docker
+
+```bash
+cp .env.example .env      # define APP_PASSWORD y SESSION_SECRET (openssl rand -hex 32)
+mkdir -p music            # copia aquí tu música
+docker compose up -d --build
+```
+
+La app queda en http://localhost:3000. Entra en **Biblioteca / Carpetas**, añade `/music` y se escanea.
+
+- **Datos:** la base y las portadas están en el volumen `data`; la música, en `MUSIC_DIR` (por defecto `./music`). `docker compose down` los conserva; `down -v` borra el volumen.
+- **Actualizar:** `git pull && docker compose up -d --build`. Las migraciones corren solas al arrancar.
+- **«Eliminar del disco»:** el contenedor usa el usuario 1000; la carpeta de música debe ser suya (`sudo chown -R 1000:1000 music`).
+- **Sin HTTPS (temporal):** para entrar desde otra máquina pon `BIND=0.0.0.0` y `COOKIE_SECURE=false`. La contraseña viaja sin cifrar, y Docker publica el puerto aunque `ufw` lo bloquee.
+
 ## Inicio rápido local
 
 Requisitos: Node.js 22.22.3+, 24.15+ o 26+ (lo exige Nuxt) y npm.
@@ -177,7 +192,7 @@ Roadmap corto: probar el despliegue en un servidor real.
 
 ## Despliegue
 
-Guía para un VPS o servidor casero Linux, sin Docker: un proceso Node gestionado por systemd, detrás de nginx con HTTPS.
+Guía para un VPS o servidor casero Linux, sin Docker (para Docker, ver arriba): un proceso Node gestionado por systemd, detrás de nginx con HTTPS.
 
 **Qué se ha probado y qué no.** En una sola máquina Linux x64 con Node 24.19.0 se probaron `npm ci`, `db:migrate`, `build` y el arranque de `.output/server/index.mjs` (login, scan, streaming con Range, subida de una portada de 10 MB). La unidad systemd solo se validó con `systemd-analyze verify`. **No se ha probado** en un VPS real, ni la configuración de nginx, ni certbot, ni el proceso de actualización, ni ARM, ni Node 22 o 26.
 

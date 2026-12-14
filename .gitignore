@@ -30,3 +30,6 @@ logs
 # Test fixtures
 test-music/
 musica-temp/
+
+# Music folder mounted by docker compose
+music/
