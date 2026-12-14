@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleAlert, CircleCheck, Folder as FolderIcon, FolderPlus, RefreshCw, Search, Trash2, TriangleAlert } from 'lucide-vue-next'
+import { CircleAlert, CircleCheck, Folder as FolderIcon, FolderPlus, Info, RefreshCw, Search, Trash2, TriangleAlert } from 'lucide-vue-next'
 import type { MissingPreview } from '../../shared/types'
 import { scanErrorMessage, scanSummary, type ScanResult } from '../utils/scan'
 
@@ -12,6 +12,7 @@ const toast = useToast()
 const folders = ref<Folder[]>([])
 const roots = ref<string[]>([])
 const excluded = ref(0)
+const help = ref<HTMLDialogElement | null>(null)
 const path = ref('')
 const scanning = ref(false)
 const loadError = ref('')
@@ -146,7 +147,12 @@ onMounted(load)
 <template>
   <ConfirmDialog v-if="pending" :title="pending.title" :text="pending.text" :confirm-label="pending.confirmLabel" @confirm="pending.action()" @close="pending = null" />
   <form class="mx-4 flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 lg:mx-8" @submit.prevent="add">
-    <label for="folder-path" class="text-sm font-medium">Ruta de la carpeta</label>
+    <div class="flex items-center gap-1">
+      <label for="folder-path" class="text-sm font-medium">Ruta de la carpeta</label>
+      <button type="button" class="icon-btn !size-7" title="Cómo añadir una carpeta" aria-label="Cómo añadir una carpeta" aria-haspopup="dialog" @click="help?.showModal()">
+        <Info :size="16" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+    </div>
     <div class="flex flex-wrap gap-2">
       <input id="folder-path" v-model="path" class="input !w-auto flex-1 !bg-canvas" type="text" list="folder-roots" :placeholder="roots[0] ?? '/ruta/a/tu/música'" required>
       <datalist id="folder-roots"><option v-for="r in roots" :key="r" :value="r" /></datalist>
@@ -155,6 +161,21 @@ onMounted(load)
       </button>
     </div>
   </form>
+  <dialog ref="help" class="sheet" aria-labelledby="folder-help-title">
+    <h2 id="folder-help-title">Cómo añadir una carpeta</h2>
+    <ol class="list-decimal space-y-2 pr-4 pl-9 text-sm text-fg-2">
+      <li>En tu gestor de archivos, abre la carpeta de música. Pulsa <strong>Ctrl+L</strong> y copia la ruta. En otro sistema o en un NAS, usa la ruta del equipo donde corre la app.</li>
+      <li>La ruta debe empezar por <strong>/</strong> y ser una carpeta, no un archivo. No uses <strong>~</strong>.</li>
+      <li v-if="roots.length">Debe estar dentro de: <strong v-for="r in roots" :key="r" class="block break-all">{{ r }}</strong></li>
+      <li v-else>Falta configurar <strong>LIBRARY_ROOTS</strong> en el archivo <strong>.env</strong>; sin eso no se puede añadir ninguna.</li>
+      <li>Pega la ruta y pulsa <strong>Añadir carpeta</strong>. Se buscan archivos MP3, FLAC y M4A, también en las subcarpetas.</li>
+      <li>Cuando agregues música nueva, pulsa <strong>Re-escanear</strong>.</li>
+    </ol>
+    <p class="px-4 pt-3 text-sm break-all text-fg-2">Ejemplo: <strong>{{ roots[0] ?? '/home/usuario/Música' }}/Rock</strong></p>
+    <form method="dialog" class="form justify-end">
+      <button type="submit" class="btn">Entendido</button>
+    </form>
+  </dialog>
   <p v-if="scanning" :class="note" class="text-fg-2" role="status">
     <RefreshCw :size="16" :stroke-width="2" class="mt-0.5 shrink-0 animate-spin" aria-hidden="true" /> Escaneando…
   </p>
