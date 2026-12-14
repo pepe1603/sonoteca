@@ -1,41 +1,16 @@
 <script setup lang="ts">
-import { AudioLines, Check, Ellipsis, ListPlus, Plus } from 'lucide-vue-next'
+import { AudioLines, Ellipsis } from 'lucide-vue-next'
 import type { PlayerSong } from '../composables/usePlayer'
-
-const emit = defineEmits<{ add: [song: PlayerSong] }>()
 
 const player = usePlayer()
 const auth = useAuth()
 const { currentSong } = player
 const { artFor } = useAlbumArt()
+const { menuSong, removed } = useSongMenu()
 const songs = ref<PlayerSong[]>([])
 const loading = ref(true)
 const error = ref('')
 const cards = computed(() => songs.value.map(song => ({ song, art: artFor(song) })))
-const queued = ref<PlayerSong | null>(null)
-let timer: ReturnType<typeof setTimeout> | undefined
-
-const menu = ref<PlayerSong | null>(null)
-const dialog = ref<HTMLDialogElement | null>(null)
-
-async function openMenu(song: PlayerSong) {
-  menu.value = song
-  await nextTick()
-  dialog.value?.showModal()
-}
-
-function playNext(song: PlayerSong) {
-  dialog.value?.close()
-  player.playNext(song)
-  queued.value = song
-  clearTimeout(timer)
-  timer = setTimeout(() => { queued.value = null }, 1500)
-}
-
-function addToPlaylist(song: PlayerSong) {
-  dialog.value?.close()
-  emit('add', song)
-}
 
 async function load() {
   loading.value = true
@@ -52,6 +27,7 @@ async function load() {
 }
 
 onMounted(load)
+watch(removed, load)
 </script>
 
 <template>
@@ -81,29 +57,10 @@ onMounted(load)
           <strong class="mt-2 w-full truncate pr-9 text-sm font-medium" :class="currentSong?.audioFileId === song.audioFileId && 'text-accent'">{{ song.title }}</strong>
           <small class="w-full truncate pr-9 text-xs text-fg-2">{{ song.artistName }}</small>
         </button>
-        <button type="button" class="icon-btn absolute bottom-0 right-0" aria-haspopup="dialog" :aria-label="`Más opciones de ${song.title}`" @click="openMenu(song)">
-          <component :is="queued === song ? Check : Ellipsis" :size="18" :stroke-width="1.75" aria-hidden="true" />
+        <button type="button" class="icon-btn absolute bottom-0 right-0" aria-haspopup="dialog" :aria-label="`Más opciones de ${song.title}`" @click="menuSong = song">
+          <Ellipsis :size="18" :stroke-width="1.75" aria-hidden="true" />
         </button>
       </li>
     </ul>
-    <dialog v-if="menu" ref="dialog" class="sheet" aria-labelledby="song-menu-title" @close="menu = null">
-      <h2 id="song-menu-title">{{ menu.title }}</h2>
-      <ul class="list">
-        <li>
-          <button type="button" class="row !py-3" :disabled="!menu.audioFileId" @click="playNext(menu)">
-            <ListPlus :size="18" :stroke-width="1.75" class="shrink-0 text-accent" aria-hidden="true" /> Reproducir a continuación
-          </button>
-        </li>
-        <li>
-          <button type="button" class="row !py-3" @click="addToPlaylist(menu)">
-            <Plus :size="18" :stroke-width="1.75" class="shrink-0 text-accent" aria-hidden="true" /> Añadir a playlist
-          </button>
-        </li>
-      </ul>
-      <form method="dialog" class="form justify-end">
-        <button type="submit" class="btn">Cerrar</button>
-      </form>
-    </dialog>
-    <p role="status" class="sr-only">{{ queued ? `${queued.title} sonará a continuación` : '' }}</p>
   </section>
 </template>

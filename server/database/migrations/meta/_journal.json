@@ -15,6 +15,13 @@
       "when": 1789075062977,
       "tag": "0001_slim_proteus",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797209514189,
+      "tag": "0002_luxuriant_dreadnoughts",
+      "breakpoints": true
     }
   ]
 }

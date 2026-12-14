@@ -11,6 +11,7 @@ const toast = useToast()
 
 const folders = ref<Folder[]>([])
 const roots = ref<string[]>([])
+const excluded = ref(0)
 const path = ref('')
 const scanning = ref(false)
 const loadError = ref('')
@@ -78,9 +79,22 @@ async function load() {
     const r = await $fetch<{ folders: Folder[], roots: string[] }>('/api/folders')
     folders.value = r.folders
     roots.value = r.roots
+    excluded.value = (await $fetch<{ count: number }>('/api/library/excluded')).count
   } catch (e) {
     auth.expire(e)
     loadError.value = 'No se pudo cargar la lista.'
+  }
+}
+
+async function restoreExcluded() {
+  try {
+    const { restored } = await $fetch<{ restored: number }>('/api/library/excluded', { method: 'DELETE' })
+    excluded.value = 0
+    toast.success(`${restored} archivo(s) se volverán a incluir al re-escanear su carpeta.`)
+    focusSearchButton()
+  } catch (e) {
+    auth.expire(e)
+    toast.error('No se pudieron recuperar los archivos quitados.', restoreExcluded)
   }
 }
 
@@ -164,6 +178,9 @@ onMounted(load)
   <div class="form">
     <button id="find-missing" type="button" class="btn" :disabled="busy" @click="findMissing">
       <Search :size="16" :stroke-width="2" aria-hidden="true" /> Buscar archivos que faltan
+    </button>
+    <button v-if="excluded" type="button" class="btn" :disabled="busy" @click="restoreExcluded">
+      Volver a incluir archivos quitados ({{ excluded }})
     </button>
   </div>
   <p v-if="checking" :class="note" class="text-fg-2" role="status">Comprobando archivos…</p>

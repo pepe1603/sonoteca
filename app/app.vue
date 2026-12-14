@@ -42,6 +42,8 @@ const album = ref<AlbumItem | null>(null)
 const artist = ref<ArtistItem | null>(null)
 const genre = ref<GenreItem | null>(null)
 const adding = ref<PlayerSong | null>(null)
+const deleting = ref<PlayerSong | null>(null)
+const { menuSong, removed } = useSongMenu()
 const queueOpen = ref(false)
 const expanded = ref(false)
 const playlistId = ref<string | null>(null)
@@ -202,6 +204,12 @@ function onScanned() {
   load(true)
 }
 
+watch(removed, (ids) => {
+  songs.value = songs.value.filter(s => !ids.includes(s.audioFileId))
+  for (const list of [albums, artists, genres]) if (list.loaded.value) list.load()
+  loadPlaylists().catch(auth.expire)
+})
+
 async function load(reset: boolean) {
   const id = ++req
   loading.value = true
@@ -266,6 +274,8 @@ watch(authed, (ok) => {
     q.value = ''
     tab.value = 'songs'
     adding.value = null
+    deleting.value = null
+    menuSong.value = null
     queueOpen.value = false
     expanded.value = false
     playlistId.value = null
@@ -343,7 +353,7 @@ onMounted(() => {
 
             <ul v-if="songs.length" class="list">
               <li v-for="(s, i) in songs" :key="s.audioFileId">
-                <SongRow :song="s" :number="i + 1" :active="currentSong?.audioFileId === s.audioFileId" @play="player.play" @add="adding = $event" />
+                <SongRow :song="s" :number="i + 1" :active="currentSong?.audioFileId === s.audioFileId" @play="player.play" />
               </li>
             </ul>
 
@@ -355,7 +365,7 @@ onMounted(() => {
           </template>
 
           <template v-else-if="tab === 'albums'">
-            <SongDetail v-if="album" :key="album.id" :query="{ albumId: album.id }" :title="album.title" :subtitle="album.artistName ?? ''" @back="album = null" @add="adding = $event">
+            <SongDetail v-if="album" :key="album.id" :query="{ albumId: album.id }" :title="album.title" :subtitle="album.artistName ?? ''" @back="album = null">
               <template #art>
                 <Cover :id="album.id" :title="album.title" :has-artwork="album.hasArtwork" :version="album.updatedAt" />
               </template>
@@ -375,7 +385,7 @@ onMounted(() => {
           </template>
 
           <template v-else-if="tab === 'artists'">
-            <SongDetail v-if="artist" :key="artist.id" :query="{ artistId: artist.id }" :title="artist.name" :subtitle="`${artist.albumCount} ${artist.albumCount === 1 ? 'álbum' : 'álbumes'} · ${artist.songCount} ${artist.songCount === 1 ? 'canción' : 'canciones'}`" @back="artist = null" @add="adding = $event" />
+            <SongDetail v-if="artist" :key="artist.id" :query="{ artistId: artist.id }" :title="artist.name" :subtitle="`${artist.albumCount} ${artist.albumCount === 1 ? 'álbum' : 'álbumes'} · ${artist.songCount} ${artist.songCount === 1 ? 'canción' : 'canciones'}`" @back="artist = null" />
             <template v-else>
               <p v-if="artists.error.value" role="alert" class="msg err">
                 {{ artists.error.value }} <button type="button" class="btn" @click="artists.load()">Reintentar</button>
@@ -387,7 +397,7 @@ onMounted(() => {
           </template>
 
           <template v-else-if="tab === 'genres'">
-            <SongDetail v-if="genre" :key="genre.id" :query="{ genreId: genre.id }" :title="genre.name" :subtitle="`${genre.songCount} ${genre.songCount === 1 ? 'canción' : 'canciones'}`" @back="genre = null" @add="adding = $event" />
+            <SongDetail v-if="genre" :key="genre.id" :query="{ genreId: genre.id }" :title="genre.name" :subtitle="`${genre.songCount} ${genre.songCount === 1 ? 'canción' : 'canciones'}`" @back="genre = null" />
             <template v-else>
               <p v-if="genres.error.value" role="alert" class="msg err">
                 {{ genres.error.value }} <button type="button" class="btn" @click="genres.load()">Reintentar</button>
@@ -405,7 +415,7 @@ onMounted(() => {
             </template>
           </template>
 
-          <RecentPanel v-else-if="tab === 'recent'" @add="adding = $event" />
+          <RecentPanel v-else-if="tab === 'recent'" />
           <template v-else-if="tab === 'library'">
             <nav v-if="libraryMenu" aria-label="Biblioteca" class="lg:hidden">
               <ul class="list">
@@ -437,6 +447,8 @@ onMounted(() => {
     </div>
 
     <ConfirmDialog v-if="confirmLogout" title="Cerrar sesión" text="¿Seguro que quieres cerrar sesión?" confirm-label="Cerrar sesión" :icon="LogOut" @confirm="logout" @close="confirmLogout = false" />
+    <SongMenu v-if="menuSong" :song="menuSong" @add="adding = $event" @delete="deleting = $event" @close="menuSong = null" />
+    <DeleteSong v-if="deleting" :song="deleting" @close="deleting = null" />
     <AddToPlaylist v-if="adding" :song="adding" @close="adding = null" />
     <NowPlaying v-if="expanded" @close="expanded = false" @queue="queueOpen = true" />
     <QueuePanel v-if="queueOpen" @close="queueOpen = false" />

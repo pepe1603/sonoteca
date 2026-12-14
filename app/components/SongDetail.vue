@@ -4,10 +4,11 @@ import type { PlayerSong } from '../composables/usePlayer'
 import { byTrack } from '../utils/library'
 
 const props = defineProps<{ query: { albumId: string } | { artistId: string } | { genreId: string }, title: string, subtitle: string }>()
-defineEmits<{ back: [], add: [song: PlayerSong] }>()
+defineEmits<{ back: [] }>()
 
 const player = usePlayer()
 const auth = useAuth()
+const { removed } = useSongMenu()
 const { currentSong, shuffle } = player
 const songs = ref<PlayerSong[]>([])
 const loading = ref(true)
@@ -42,6 +43,7 @@ function playAll(random: boolean) {
 }
 
 onMounted(load)
+watch(removed, load)
 </script>
 
 <template>
@@ -80,7 +82,7 @@ onMounted(load)
     <p v-else-if="!songs.length" class="msg">No hay canciones.</p>
     <ul v-else class="list">
       <li v-for="(s, i) in songs" :key="s.audioFileId">
-        <SongRow :song="s" :number="isAlbum ? s.trackNumber ?? undefined : i + 1" :active="currentSong?.audioFileId === s.audioFileId" @play="player.play" @add="$emit('add', $event)" />
+        <SongRow :song="s" :number="isAlbum ? s.trackNumber ?? undefined : i + 1" :active="currentSong?.audioFileId === s.audioFileId" @play="player.play" />
       </li>
     </ul>
   </div>

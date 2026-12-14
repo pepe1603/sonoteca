@@ -1,24 +1,15 @@
 <script setup lang="ts">
-import { Check, ListPlus, Plus } from 'lucide-vue-next'
+import { Ellipsis } from 'lucide-vue-next'
 import type { PlayerSong } from '../composables/usePlayer'
 import { formatDuration } from '../utils/format'
 
 const props = defineProps<{ song: PlayerSong, active: boolean, number?: number }>()
-defineEmits<{ play: [song: PlayerSong], add: [song: PlayerSong] }>()
+defineEmits<{ play: [song: PlayerSong] }>()
 
-const player = usePlayer()
-const { isPlaying } = player
+const { isPlaying } = usePlayer()
+const { menuSong } = useSongMenu()
 const { artFor } = useAlbumArt()
 const art = computed(() => artFor(props.song))
-const queued = ref(false)
-let timer: ReturnType<typeof setTimeout> | undefined
-
-function playNext() {
-  player.playNext(props.song)
-  queued.value = true
-  clearTimeout(timer)
-  timer = setTimeout(() => { queued.value = false }, 1500)
-}
 </script>
 
 <template>
@@ -45,29 +36,10 @@ function playNext() {
       <span v-if="song.format" class="hidden shrink-0 rounded border border-line px-1 text-[10px] uppercase text-fg-3 sm:inline">{{ song.format }}</span>
       <span class="meta w-10 shrink-0 text-right tabular-nums">{{ formatDuration(song.durationMs) }}</span>
     </button>
-    <button
-      type="button"
-      class="icon-btn !size-8 sm:!size-9"
-      :disabled="!song.audioFileId"
-      title="Reproducir a continuación"
-      :aria-label="`Reproducir ${song.title} a continuación`"
-      @click="playNext"
-    >
-      <component :is="queued ? Check : ListPlus" :size="17" :stroke-width="1.75" aria-hidden="true" />
+    <slot />
+    <button type="button" class="icon-btn !size-8 sm:!size-9" aria-haspopup="dialog" title="Más opciones" :aria-label="`Más opciones de ${song.title}`" @click="menuSong = song">
+      <Ellipsis :size="17" :stroke-width="1.75" aria-hidden="true" />
     </button>
-    <span role="status" class="sr-only">{{ queued ? `${song.title} sonará a continuación` : '' }}</span>
-    <slot>
-      <button
-        type="button"
-        class="icon-btn !size-8 sm:!size-9"
-        aria-haspopup="dialog"
-        title="Añadir a playlist"
-        :aria-label="`Añadir ${song.title} a playlist`"
-        @click="$emit('add', song)"
-      >
-        <Plus :size="17" :stroke-width="1.75" aria-hidden="true" />
-      </button>
-    </slot>
   </div>
 </template>
 

@@ -33,7 +33,7 @@ function isDirectory(path: string): boolean {
   }
 }
 
-function libraryAnchors(): string[] {
+export function libraryAnchors(): string[] {
   const roots = libraryRoots().flatMap((root) => {
     try {
       return [root, realpathSync(root)]
@@ -44,7 +44,7 @@ function libraryAnchors(): string[] {
   return [...roots, ...libraryFolderRepository.listFolders().map((folder) => folder.path)]
 }
 
-function checkFile(path: string, anchors: string[]): 'present' | 'missing' | 'unknown' {
+export function checkFile(path: string, anchors: string[]): 'present' | 'missing' | 'unknown' {
   const file = probe(path)
   if (file !== 'absent') return file
 

@@ -34,6 +34,10 @@ export function getAudioFileByChecksum(checksum: string): AudioFileRow | undefin
   return db.select().from(audioFiles).where(eq(audioFiles.checksum, checksum)).get()
 }
 
+export function listBySong(songId: string): AudioFileRow[] {
+  return db.select().from(audioFiles).where(eq(audioFiles.songId, songId)).all()
+}
+
 export function createAudioFile(data: {
   songId: string
   path: string

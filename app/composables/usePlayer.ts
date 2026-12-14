@@ -261,6 +261,17 @@ function seek(ms: number) {
   saveSoon()
 }
 
+function unload() {
+  currentSong.value = null
+  isPlaying.value = false
+  playError.value = false
+  positionMs.value = 0
+  durationMs.value = 0
+  audio?.pause()
+  audio?.removeAttribute('src')
+  audio?.load()
+}
+
 export function usePlayer() {
   function setQueue(list: PlayerSong[]) {
     browsed = list
@@ -329,5 +340,19 @@ export function usePlayer() {
     saveSoon()
   }
 
-  return { currentSong, isPlaying, playError, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, playPlaylist, syncPlaylist, upNext, jump: go, playNext, removeFromQueue, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
+  function forget(audioFileIds: string[]) {
+    const gone = (s: PlayerSong) => audioFileIds.includes(s.audioFileId)
+    const keys = new Set(queue.value.filter(gone).map(keyOf).concat(audioFileIds))
+    const current = currentSong.value
+    if (current && gone(current)) {
+      const next = isPlaying.value ? upNext.value.songs.find(s => !gone(s)) : undefined
+      if (next) go(next, false)
+      else unload()
+    }
+    browsed = browsed.filter(s => !gone(s))
+    queue.value = queue.value.filter(s => !gone(s))
+    history.value = history.value.filter(k => !keys.has(k))
+  }
+
+  return { forget, currentSong, isPlaying, playError, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, playPlaylist, syncPlaylist, upNext, jump: go, playNext, removeFromQueue, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
 }

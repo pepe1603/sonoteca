@@ -6,6 +6,7 @@ import { moveEntry, toPlayerSong, type PlaylistEntry } from '../utils/playlist'
 const player = usePlayer()
 const auth = useAuth()
 const toast = useToast()
+const { removed } = useSongMenu()
 const { currentSong } = player
 const { playlists, loadPlaylists } = usePlaylists()
 
@@ -156,6 +157,7 @@ function remove(index: number) {
 }
 
 onMounted(load)
+watch(removed, load)
 </script>
 
 <template>

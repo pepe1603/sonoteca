@@ -7,6 +7,7 @@ import {
   genreRepository,
   songRepository,
   audioFileRepository,
+  excludedFileRepository,
 } from '../repositories'
 import { extractMetadata } from './metadata'
 import { saveAlbumArtwork } from './artwork'
@@ -77,7 +78,7 @@ export async function scanFolder(folderPath: string): Promise<ScanResult> {
         await scanDir(fullPath)
       } else if (entry.isFile()) {
         const format = getFormatFromExtension(extname(entry.name))
-        if (!format) continue
+        if (!format || excludedFileRepository.isExcluded(fullPath)) continue
 
         result.scanned++
 
