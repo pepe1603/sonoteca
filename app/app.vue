@@ -230,6 +230,7 @@ watch(q, () => {
 })
 
 const password = ref('')
+const confirmLogout = ref(false)
 const loginError = ref('')
 const busy = ref(false)
 
@@ -313,7 +314,7 @@ onMounted(() => {
               <button type="button" class="row text-sm" popovertarget="settings" popovertargetaction="hide" @click="toggleTheme">
                 <component :is="theme === 'dark' ? Sun : Moon" :size="18" :stroke-width="1.75" aria-hidden="true" /> {{ theme === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro' }}
               </button>
-              <button type="button" class="row text-sm" popovertarget="settings" popovertargetaction="hide" @click="logout">
+              <button type="button" class="row text-sm" popovertarget="settings" popovertargetaction="hide" @click="confirmLogout = true">
                 <LogOut :size="18" :stroke-width="1.75" aria-hidden="true" /> Cerrar sesión
               </button>
             </div>
@@ -427,6 +428,7 @@ onMounted(() => {
       </div>
     </div>
 
+    <ConfirmDialog v-if="confirmLogout" title="Cerrar sesión" text="¿Seguro que quieres cerrar sesión?" confirm-label="Cerrar sesión" :icon="LogOut" @confirm="logout" @close="confirmLogout = false" />
     <AddToPlaylist v-if="adding" :song="adding" @close="adding = null" />
     <NowPlaying v-if="expanded" @close="expanded = false" @queue="queueOpen = true" />
     <QueuePanel v-if="queueOpen" @close="queueOpen = false" />

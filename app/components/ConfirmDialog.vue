@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Trash2 } from 'lucide-vue-next'
+import type { Component } from 'vue'
 
-defineProps<{ title: string, text: string, confirmLabel: string }>()
+defineProps<{ title: string, text: string, confirmLabel: string, icon?: Component }>()
 const emit = defineEmits<{ confirm: [], close: [] }>()
 const dialog = ref<HTMLDialogElement | null>(null)
 const id = useId()
@@ -21,7 +22,7 @@ onMounted(() => dialog.value?.showModal())
     <div class="form justify-end">
       <button type="button" class="btn" autofocus @click="dialog?.close()">Cancelar</button>
       <button type="button" class="btn btn-accent" @click="accept">
-        <Trash2 :size="16" :stroke-width="1.75" aria-hidden="true" /> {{ confirmLabel }}
+        <component :is="icon ?? Trash2" :size="16" :stroke-width="1.75" aria-hidden="true" /> {{ confirmLabel }}
       </button>
     </div>
   </dialog>
