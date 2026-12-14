@@ -72,4 +72,18 @@ describe('GET /api/songs', () => {
   it.each(['limit=0', 'limit=501', 'limit=abc', 'limit=1.5', 'offset=-1', 'offset=x'])('400 con %s', async (qs) => {
     expect((await get('?' + qs)).status).toBe(400)
   })
+
+  it('muestra una sola fila por copias identicas, la de ruta menor', async () => {
+    const song = songRepository.createSong({ title: 'Zz Copia' })
+    const add = (path: string, checksum: string) => audioFileRepository.createAudioFile({
+      songId: song.id, path, filename: path, format: 'mp3', durationMs: 1, fileSize: 1, checksum,
+    })
+    const copy = add('/x/zz_1.mp3', 'a')
+    const first = add('/x/zz.mp3', 'a')
+    add('/x/zz.flac', 'b')
+    const rows = (await (await get('?q=zz')).json()) as { audioFileId: string }[]
+    expect(rows).toHaveLength(2)
+    expect(rows.map((r) => r.audioFileId)).toContain(first.id)
+    expect(await titles(`?audioFileId=${copy.id}`)).toEqual(['Zz Copia'])
+  })
 })

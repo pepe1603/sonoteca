@@ -96,9 +96,9 @@ export function listPlaylistSongs(playlistId: string): PlaylistSongEntryRow[] {
     artistName: artists.name,
     albumId: songs.albumId,
     albumTitle: albums.title,
-    audioFileId: sql<string | null>`(SELECT af.id FROM ${audioFiles} af WHERE af.song_id = ${songs.id} LIMIT 1)`,
-    durationMs: sql<number | null>`(SELECT af.duration_ms FROM ${audioFiles} af WHERE af.song_id = ${songs.id} LIMIT 1)`,
-    format: sql<string | null>`(SELECT af.format FROM ${audioFiles} af WHERE af.song_id = ${songs.id} LIMIT 1)`,
+    audioFileId: sql<string | null>`(SELECT af.id FROM ${audioFiles} af WHERE af.song_id = ${songs.id} ORDER BY af.path LIMIT 1)`,
+    durationMs: sql<number | null>`(SELECT af.duration_ms FROM ${audioFiles} af WHERE af.song_id = ${songs.id} ORDER BY af.path LIMIT 1)`,
+    format: sql<string | null>`(SELECT af.format FROM ${audioFiles} af WHERE af.song_id = ${songs.id} ORDER BY af.path LIMIT 1)`,
   })
     .from(playlistSongs)
     .innerJoin(songs, eq(playlistSongs.songId, songs.id))

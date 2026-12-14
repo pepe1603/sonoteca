@@ -103,6 +103,8 @@ export function listSongsWithAudio(options: ListSongsOptions = {}): SongWithAudi
   const like = (column: typeof songs.title | typeof artists.name | typeof albums.title) =>
     sql`lower(${column}) like ${pattern} escape '\\'`
 
+  const notRepeatedCopy = sql`(${audioFiles.path} is null or ${audioFiles.path} in (select min(path) from ${audioFiles} group by song_id, coalesce(checksum, id)))`
+
   const rows = db.select({
     id: songs.id,
     title: songs.title,
@@ -129,7 +131,7 @@ export function listSongsWithAudio(options: ListSongsOptions = {}): SongWithAudi
     .leftJoin(albums, eq(songs.albumId, albums.id))
     .where(and(
       pattern ? or(like(songs.title), like(artists.name), like(albums.title)) : undefined,
-      options.audioFileId ? eq(audioFiles.id, options.audioFileId) : undefined,
+      options.audioFileId ? eq(audioFiles.id, options.audioFileId) : notRepeatedCopy,
       options.albumId ? eq(songs.albumId, options.albumId) : undefined,
       options.artistId ? eq(songs.artistId, options.artistId) : undefined,
       options.genreId
