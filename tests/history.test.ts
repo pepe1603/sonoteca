@@ -70,6 +70,17 @@ describe('history API', () => {
       expect((await call('GET', `/h?limit=${q}`)).status, q).toBe(400)
     }
   })
+
+  it('sort=plays ordena por veces escuchada y devuelve el conteo', async () => {
+    await playAt(4000, two)
+    await playAt(5000, two)
+    const { data } = await call('GET', '/h?sort=plays')
+    expect(data.map((s: any) => [s.id, s.plays])).toEqual([[two.songId, 3], [one.songId, 2]])
+    expect((await call('GET', '/h?sort=recent')).data[0]).not.toHaveProperty('plays')
+    for (const q of ['x', '', 'plays&sort=recent']) {
+      expect((await call('GET', `/h?sort=${q}`)).status, q).toBe(400)
+    }
+  })
 })
 
 function run(positions: (number | 'seek')[], durationMs: number) {

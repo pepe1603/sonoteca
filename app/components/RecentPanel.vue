@@ -7,37 +7,53 @@ const auth = useAuth()
 const { currentSong } = player
 const { artFor } = useAlbumArt()
 const { menuSong, removed } = useSongMenu()
-const songs = ref<PlayerSong[]>([])
+const songs = ref<(PlayerSong & { plays?: number })[]>([])
+const sort = ref<'recent' | 'plays'>('recent')
+const SORTS = [{ id: 'recent', label: 'Recientes' }, { id: 'plays', label: 'Más escuchadas' }] as const
+let req = 0
 const loading = ref(true)
 const error = ref('')
 const cards = computed(() => songs.value.map(song => ({ song, art: artFor(song) })))
 
 async function load() {
+  const id = ++req
   loading.value = true
   error.value = ''
   try {
-    songs.value = await $fetch<PlayerSong[]>('/api/history')
-    player.setQueue(songs.value)
+    const list = await $fetch<PlayerSong[]>('/api/history', { query: { sort: sort.value } })
+    if (id !== req) return
+    songs.value = list
+    player.setQueue(list)
   } catch (e) {
     auth.expire(e)
-    error.value = 'No se pudo cargar el historial.'
+    if (id === req) error.value = 'No se pudo cargar el historial.'
   } finally {
-    loading.value = false
+    if (id === req) loading.value = false
   }
 }
 
 onMounted(load)
-watch(removed, load)
+watch([removed, sort], load)
 </script>
 
 <template>
   <section aria-labelledby="recent-title">
-    <h2 id="recent-title" class="px-4 text-lg font-semibold lg:px-8">Escuchado recientemente</h2>
+    <h2 id="recent-title" class="px-4 text-lg font-semibold lg:px-8">{{ sort === 'plays' ? 'Más escuchadas' : 'Escuchado recientemente' }}</h2>
+    <div class="form !py-2" role="group" aria-label="Orden del historial">
+      <button v-for="s in SORTS" :key="s.id" type="button" class="btn !py-1.5" :class="sort === s.id && 'btn-accent'" :aria-pressed="sort === s.id" @click="sort = s.id">{{ s.label }}</button>
+    </div>
     <p v-if="error" role="alert" class="msg err">
       {{ error }} <button type="button" class="btn" @click="load">Reintentar</button>
     </p>
-    <Skeleton v-else-if="loading" grid />
+    <Skeleton v-else-if="loading" :grid="sort === 'recent'" />
     <p v-else-if="!songs.length" class="msg">Todavía no has escuchado nada.</p>
+    <ul v-else-if="sort === 'plays'" class="list">
+      <li v-for="(s, i) in songs" :key="s.audioFileId">
+        <SongRow :song="s" :number="i + 1" :active="currentSong?.audioFileId === s.audioFileId" @play="player.play">
+          <span class="meta shrink-0 tabular-nums">{{ s.plays }} {{ s.plays === 1 ? 'vez' : 'veces' }}</span>
+        </SongRow>
+      </li>
+    </ul>
     <ul v-else class="grid grid-cols-2 gap-4 px-4 py-3 sm:grid-cols-3 lg:grid-cols-4 lg:px-8 xl:grid-cols-5">
       <li v-for="{ song, art } in cards" :key="song.audioFileId" class="relative min-w-0">
         <button

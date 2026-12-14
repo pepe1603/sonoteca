@@ -1,7 +1,7 @@
 import { db } from '../database'
 import { albums, artists, audioFiles, playHistory, songs } from '../database/schema'
 import { nanoid } from 'nanoid'
-import { desc, eq, max } from 'drizzle-orm'
+import { count, desc, eq, max } from 'drizzle-orm'
 
 export interface RecentSongRow {
   id: string
@@ -17,7 +17,7 @@ export function addPlay(songId: string, audioFileId: string): void {
   db.insert(playHistory).values({ id: nanoid(), songId, audioFileId, startedAt: new Date() }).run()
 }
 
-export function listRecentSongs(limit: number): RecentSongRow[] {
+function playedSongs(limit: number, order: 'recent' | 'plays') {
   return db.select({
     id: songs.id,
     title: songs.title,
@@ -27,6 +27,7 @@ export function listRecentSongs(limit: number): RecentSongRow[] {
     durationMs: audioFiles.durationMs,
     format: audioFiles.format,
     playedAt: max(playHistory.startedAt),
+    plays: count(),
   })
     .from(playHistory)
     .innerJoin(songs, eq(playHistory.songId, songs.id))
@@ -34,8 +35,15 @@ export function listRecentSongs(limit: number): RecentSongRow[] {
     .leftJoin(artists, eq(songs.artistId, artists.id))
     .leftJoin(albums, eq(songs.albumId, albums.id))
     .groupBy(songs.id)
-    .orderBy(desc(max(playHistory.startedAt)))
+    .orderBy(...(order === 'plays' ? [desc(count())] : []), desc(max(playHistory.startedAt)))
     .limit(limit)
     .all()
-    .map(({ playedAt, ...song }) => song)
+}
+
+export function listRecentSongs(limit: number): RecentSongRow[] {
+  return playedSongs(limit, 'recent').map(({ playedAt, plays, ...song }) => song)
+}
+
+export function listMostPlayedSongs(limit: number): (RecentSongRow & { plays: number })[] {
+  return playedSongs(limit, 'plays').map(({ playedAt, ...song }) => song)
 }
