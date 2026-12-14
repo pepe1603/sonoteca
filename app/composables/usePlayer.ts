@@ -17,6 +17,7 @@ export interface PlayerSong {
 
 const currentSong = ref<PlayerSong | null>(null)
 const isPlaying = ref(false)
+const playError = ref(false)
 const positionMs = ref(0)
 const durationMs = ref(0)
 const volume = ref(70)
@@ -90,6 +91,7 @@ function recordPlay() {
 function load(song: PlayerSong, startMs: number) {
   if (!audio) return
   listen = newListen()
+  playError.value = false
   currentSong.value = song
   audio.src = `/api/audio/${song.audioFileId}/stream`
   durationMs.value = song.durationMs
@@ -102,6 +104,11 @@ function load(song: PlayerSong, startMs: number) {
       if (audio) audio.currentTime = startMs / 1000
     }, { once: true })
   }
+}
+
+function resume() {
+  if (playError.value && currentSong.value) load(currentSong.value, positionMs.value)
+  audio?.play().catch(() => {})
 }
 
 async function init() {
@@ -132,7 +139,12 @@ async function init() {
     if (!advance(true)) { isPlaying.value = false; save() }
   })
   setupMediaSession()
-  audio.addEventListener('error', () => { if (currentSong.value) useAuth().check() })
+  audio.addEventListener('error', () => {
+    if (!currentSong.value) return
+    playError.value = true
+    audio?.pause()
+    useAuth().check()
+  })
 
   try {
     const state = await $fetch<any>('/api/playback')
@@ -155,6 +167,7 @@ function reset() {
   clearTimeout(saveTimer)
   currentSong.value = null
   isPlaying.value = false
+  playError.value = false
   positionMs.value = 0
   durationMs.value = 0
   shuffle.value = false
@@ -191,7 +204,7 @@ function updatePositionState() {
 function setupMediaSession() {
   if (!('mediaSession' in navigator)) return
   const ms = navigator.mediaSession
-  ms.setActionHandler('play', () => { audio?.play().catch(() => {}) })
+  ms.setActionHandler('play', resume)
   ms.setActionHandler('pause', () => { audio?.pause() })
   ms.setActionHandler('previoustrack', prev)
   ms.setActionHandler('nexttrack', () => { advance(false) })
@@ -294,7 +307,7 @@ export function usePlayer() {
 
   function toggle() {
     if (!audio || !currentSong.value) return
-    if (audio.paused) audio.play().catch(() => {})
+    if (audio.paused) resume()
     else audio.pause()
   }
 
@@ -316,5 +329,5 @@ export function usePlayer() {
     saveSoon()
   }
 
-  return { currentSong, isPlaying, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, playPlaylist, syncPlaylist, upNext, jump: go, playNext, removeFromQueue, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
+  return { currentSong, isPlaying, playError, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, playPlaylist, syncPlaylist, upNext, jump: go, playNext, removeFromQueue, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
 }

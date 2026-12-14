@@ -4,7 +4,7 @@ import { ListMusic, Maximize2, Pause, Play, SkipForward } from 'lucide-vue-next'
 defineEmits<{ queue: [], expand: [] }>()
 
 const player = usePlayer()
-const { currentSong, isPlaying } = player
+const { currentSong, isPlaying, playError } = player
 const { artFor } = useAlbumArt()
 const art = computed(() => currentSong.value ? artFor(currentSong.value) : undefined)
 </script>
@@ -17,7 +17,8 @@ const art = computed(() => currentSong.value ? artFor(currentSong.value) : undef
         <Cover class="!w-12 shrink-0 !rounded-md" :id="art?.id ?? currentSong?.id ?? ''" :title="currentSong?.title ?? ''" :has-artwork="art?.hasArtwork ?? false" :version="art?.updatedAt" />
         <div class="min-w-0 flex-1 text-center">
           <p class="truncate text-sm font-medium">{{ currentSong?.title ?? 'Nada en reproducción' }}</p>
-          <p class="truncate text-xs text-fg-2">{{ currentSong?.artistName }}</p>
+          <p v-if="playError" role="alert" class="err truncate text-xs">No se pudo reproducir</p>
+          <p v-else class="truncate text-xs text-fg-2">{{ currentSong?.artistName }}</p>
           <Scrubber />
         </div>
       </div>
@@ -31,7 +32,7 @@ const art = computed(() => currentSong.value ? artFor(currentSong.value) : undef
     <div v-if="currentSong" class="glass mx-2 mb-2 flex items-center gap-2 rounded-2xl border border-line bg-player p-2 shadow-lg lg:hidden">
       <button type="button" class="flex min-w-0 flex-1 items-center gap-3 text-left" aria-haspopup="dialog" :aria-label="`Abrir reproductor: ${currentSong.title}`" @click="$emit('expand')">
         <Cover class="!w-11 shrink-0 !rounded-md" :id="art?.id ?? currentSong.id" :title="currentSong.title" :has-artwork="art?.hasArtwork ?? false" :version="art?.updatedAt" />
-        <span class="t"><strong>{{ currentSong.title }}</strong><small>{{ currentSong.artistName }}</small></span>
+        <span class="t"><strong>{{ currentSong.title }}</strong><small v-if="playError" role="alert" class="!text-error">No se pudo reproducir</small><small v-else>{{ currentSong.artistName }}</small></span>
       </button>
       <button type="button" class="icon-btn !size-11 !text-fg" :aria-label="isPlaying ? 'Pausar' : 'Reproducir'" @click="player.toggle()">
         <component :is="isPlaying ? Pause : Play" :size="22" :stroke-width="1.75" fill="currentColor" />

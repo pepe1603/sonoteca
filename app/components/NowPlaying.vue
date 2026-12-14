@@ -3,7 +3,7 @@ import { ChevronDown, ListMusic } from 'lucide-vue-next'
 
 defineEmits<{ close: [], queue: [] }>()
 
-const { currentSong } = usePlayer()
+const { currentSong, playError } = usePlayer()
 const { artFor } = useAlbumArt()
 const art = computed(() => currentSong.value ? artFor(currentSong.value) : undefined)
 const dialog = ref<HTMLDialogElement | null>(null)
@@ -20,7 +20,8 @@ onMounted(() => dialog.value?.showModal())
       <Cover class="mx-auto !w-[min(100%,45dvh,max(8rem,100dvh_-_23rem))] shadow-2xl [@media(min-height:700px)]:!w-[min(100%,45dvh,100dvh_-_28rem)]" :id="art?.id ?? currentSong?.id ?? ''" :title="currentSong?.title ?? ''" :has-artwork="art?.hasArtwork ?? false" :version="art?.updatedAt" />
       <div class="min-w-0">
         <p class="truncate text-xl font-semibold">{{ currentSong?.title ?? 'Nada en reproducción' }}</p>
-        <p class="truncate text-lg text-fg-2">{{ currentSong?.artistName }}</p>
+        <p v-if="playError" role="alert" class="err truncate text-lg">No se pudo reproducir</p>
+        <p v-else class="truncate text-lg text-fg-2">{{ currentSong?.artistName }}</p>
       </div>
       <Scrubber />
       <PlayerControls large />
