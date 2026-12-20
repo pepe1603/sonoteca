@@ -46,3 +46,16 @@ export async function loadAllPages<T>(fetchPage: (offset: number, limit: number)
   } while (page.length === pageSize)
   return all
 }
+
+export function placeholderCover(id: string): string {
+  let h = 0
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  const hue = h % 360
+  const hue2 = (hue + 40 + (h >>> 9) % 60) % 360
+  const angle = 20 + (h >>> 4) % 300
+  const x1 = 55 + (h >>> 3) % 30
+  const y1 = 15 + (h >>> 6) % 30
+  const x2 = 15 + (h >>> 11) % 30
+  const y2 = 60 + (h >>> 13) % 30
+  return `radial-gradient(circle at ${x1}% ${y1}%, rgb(255 255 255 / 0.16) 0 30%, transparent 30.5%), radial-gradient(circle at ${x2}% ${y2}%, rgb(0 0 0 / 0.18) 0 22%, transparent 22.5%), linear-gradient(${angle}deg, hsl(${hue} 55% 46%), hsl(${hue2} 60% 26%))`
+}

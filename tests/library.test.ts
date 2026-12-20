@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { filterAlbums, filterArtists, initialOf, loadAllPages, placeholderColor } from '../app/utils/library'
+import { filterAlbums, filterArtists, initialOf, loadAllPages, placeholderColor, placeholderCover } from '../app/utils/library'
+
+describe('placeholderCover', () => {
+  it('es determinista por id y distinto entre ids', () => {
+    expect(placeholderCover('abc')).toBe(placeholderCover('abc'))
+    expect(placeholderCover('abc')).not.toBe(placeholderCover('abd'))
+  })
+  it('degradado en angulo con dos circulos suaves encima', () => {
+    const css = placeholderCover('abc')
+    expect(css.match(/radial-gradient\(/g)).toHaveLength(2)
+    expect(css).toMatch(/linear-gradient\(\d+deg, hsl\(\d+ \d+% \d+%\), hsl\(\d+ \d+% \d+%\)\)$/)
+  })
+})
 
 describe('placeholder', () => {
   it('color determinista por id y valido', () => {
