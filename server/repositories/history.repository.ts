@@ -13,8 +13,18 @@ export interface RecentSongRow {
   format: string
 }
 
-export function addPlay(songId: string, audioFileId: string): void {
-  db.insert(playHistory).values({ id: nanoid(), songId, audioFileId, startedAt: new Date() }).run()
+export function addPlay(songId: string, audioFileId: string): string {
+  const id = nanoid()
+  db.insert(playHistory).values({ id, songId, audioFileId, startedAt: new Date() }).run()
+  return id
+}
+
+export function finishPlay(id: string, durationPlayedMs: number, completed: boolean): boolean {
+  const result = db.update(playHistory)
+    .set({ durationPlayedMs, completedAt: completed ? new Date() : null })
+    .where(eq(playHistory.id, id))
+    .run()
+  return result.changes > 0
 }
 
 function playedSongs(limit: number, order: 'recent' | 'plays') {

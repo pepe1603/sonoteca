@@ -102,7 +102,8 @@ El extractor es **independiente de la DB** — devuelve tipos del dominio, no fi
 | GET | `/api/favorites` | — | Canciones favoritas (una fila por canción, con el mismo formato que `/api/history`), la última marcada primero |
 | PUT/DELETE | `/api/favorites/:songId` | — | `{ success }`; marcar/desmarcar, repetir no falla (404 en PUT si la canción no existe) |
 | GET | `/api/history` | query opcional `limit` (1-100, defecto 50) y `sort` (`recent` por defecto o `plays`; 400 si inválidos) | Canciones escuchadas, una vez por canción, más reciente primero; con `sort=plays`, por número de reproducciones y con `plays` (`id`, `title`, `artistName`, `albumTitle`, `audioFileId`, `durationMs`, `format`) |
-| POST | `/api/history` | `{ songId, audioFileId }` | `{ success }` (400 si no son strings; 404 si no existe la canción o el audioFile, o no es de esa canción) |
+| POST | `/api/history` | `{ songId, audioFileId }` | `{ success, id }` (400 si no son strings; 404 si no existe la canción o el audioFile, o no es de esa canción) |
+| PATCH | `/api/history/:id` | `{ durationPlayedMs, completed }` (0-86 400 000 ms; boolean) | `{ success }`; guarda el tiempo realmente escuchado y marca `completed_at` si la canción llegó a su final natural. 400 si inválido, 404 |
 | GET | `/api/genres` | — | Géneros con al menos una canción, con `songCount` |
 | GET | `/api/health` | — | Estado de la API y conteos de la DB |
 | DELETE | `/api/folders/:id` | — | Quita la carpeta de la lista sin borrar canciones ni archivos; 404 |
@@ -165,7 +166,7 @@ npm test               # Vitest (usa DB en memoria vía SONOTECA_DB=:memory:)
 
 - [ ] `health.get.ts` consulta la DB directamente, sin pasar por repositorios
 - [ ] **Duplicados** — no se unen automáticamente dos canciones en una con dos formatos, ni se compara el audio real (huella acústica)
-- [ ] **Historial** — `play_history.completed_at` y `duration_played_ms` no se rellenan; la tabla crece sin poda
+- [ ] **Historial** — la tabla crece sin poda
 - [ ] **Despliegue** — documentado en README (systemd + nginx), sin probar en un VPS real
 - [ ] **Test-music/ folder** puede existir con archivos de prueba (ignorar en git)
 - [ ] El registro `playback_state` single-row `id='default'`

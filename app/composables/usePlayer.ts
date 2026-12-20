@@ -54,6 +54,8 @@ let audio: HTMLAudioElement | null = null
 let lastSave = 0
 let initialized = false
 let listen = newListen()
+let playId: string | null = null
+let loads = 0
 
 function save() {
   const song = currentSong.value
@@ -82,14 +84,27 @@ function saveSoon() {
 function recordPlay() {
   const song = currentSong.value
   if (!song) return
-  $fetch('/api/history', {
+  const mine = loads
+  $fetch<{ id: string }>('/api/history', {
     method: 'POST',
     body: { songId: song.id, audioFileId: song.audioFileId },
+  }).then((r) => {
+    // shortcut: if the song changed before this answered, its row keeps duration 0; fine for stats
+    if (loads === mine) playId = r.id
   }).catch(useAuth().expire)
+}
+
+function finishPlay(completed: boolean, keepalive = false) {
+  if (!playId) return
+  const id = playId
+  playId = null
+  $fetch(`/api/history/${id}`, { method: 'PATCH', body: { durationPlayedMs: Math.round(listen.listenedMs), completed }, keepalive }).catch(() => {})
 }
 
 function load(song: PlayerSong, startMs: number) {
   if (!audio) return
+  finishPlay(false)
+  loads++
   listen = newListen()
   playError.value = false
   currentSong.value = song
@@ -128,6 +143,7 @@ async function init() {
     updatePositionState()
     if (isPlaying.value && Date.now() - lastSave > 3000) save()
   })
+  addEventListener('pagehide', () => finishPlay(false, true))
   audio.addEventListener('seeking', () => { listen = { ...listen, lastMs: null } })
   audio.addEventListener('durationchange', () => {
     if (audio && Number.isFinite(audio.duration)) durationMs.value = audio.duration * 1000
@@ -135,6 +151,7 @@ async function init() {
   audio.addEventListener('play', () => { isPlaying.value = true })
   audio.addEventListener('pause', () => { isPlaying.value = false; save() })
   audio.addEventListener('ended', () => {
+    finishPlay(true)
     listen = newListen()
     if (!advance(true)) { isPlaying.value = false; save() }
   })

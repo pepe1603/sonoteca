@@ -160,7 +160,8 @@ Todo `/api/**` exige sesión, salvo `POST /api/auth/login`.
 | PUT | `/api/favorites/:songId` | Marca como favorita (idempotente; 404 si la canción no existe) |
 | DELETE | `/api/favorites/:songId` | Quita de favoritos (idempotente) |
 | GET | `/api/history` | Escuchadas, una vez por canción; query `limit` (1-100, defecto 50) y `sort` (`recent` o `plays`, esta añade `plays`) |
-| POST | `/api/history` | `{ songId, audioFileId }`; registra una reproducción |
+| POST | `/api/history` | `{ songId, audioFileId }`; registra una reproducción y devuelve su `id` |
+| PATCH | `/api/history/:id` | `{ durationPlayedMs, completed }`; guarda lo escuchado (en ms) y si llegó al final |
 | GET | `/api/playback` | Estado guardado del reproductor o `null` |
 | POST | `/api/playback` | `{ songId, audioFileId, positionMs, volume, isPlaying, shuffle, repeatMode }` |
 | POST | `/api/scan` | `{ path, name? }`; escanea una carpeta dentro de `LIBRARY_ROOTS`; responde también `artwork` (portadas guardadas); 409 si ya hay un escaneo en curso |

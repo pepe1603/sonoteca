@@ -18,6 +18,5 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Audio file not found' })
   }
 
-  historyRepository.addPlay(songId, audioFileId)
-  return { success: true }
+  return { success: true, id: historyRepository.addPlay(songId, audioFileId) }
 })
