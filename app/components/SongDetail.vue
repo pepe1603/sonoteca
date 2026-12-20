@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronLeft, Music } from 'lucide-vue-next'
 import type { PlayerSong } from '../composables/usePlayer'
-import { byTrack } from '../utils/library'
+import { byTrack, loadAllPages } from '../utils/library'
 
 const props = defineProps<{ query: { albumId: string } | { artistId: string } | { genreId: string }, title: string, subtitle: string }>()
 defineEmits<{ back: [] }>()
@@ -19,12 +19,7 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const all: PlayerSong[] = []
-    let page: PlayerSong[]
-    do {
-      page = await $fetch<PlayerSong[]>('/api/songs', { query: { ...props.query, limit: 500, offset: all.length } })
-      all.push(...page)
-    } while (page.length === 500)
+    const all = await loadAllPages((offset, limit) => $fetch<PlayerSong[]>('/api/songs', { query: { ...props.query, limit, offset } }))
     songs.value = isAlbum.value ? byTrack(all) : all
     player.setQueue(songs.value)
   } catch (e) {

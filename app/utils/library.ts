@@ -36,3 +36,13 @@ export function findArt(albums: ArtAlbum[], song: { albumId?: string | null, alb
 export function byTrack<T extends { discNumber?: number | null, trackNumber?: number | null }>(list: T[]): T[] {
   return [...list].sort((a, b) => (a.discNumber ?? 1) - (b.discNumber ?? 1) || (a.trackNumber ?? Infinity) - (b.trackNumber ?? Infinity) || 0)
 }
+
+export async function loadAllPages<T>(fetchPage: (offset: number, limit: number) => Promise<T[]>, pageSize = 500): Promise<T[]> {
+  const all: T[] = []
+  let page: T[]
+  do {
+    page = await fetchPage(all.length, pageSize)
+    all.push(...page)
+  } while (page.length === pageSize)
+  return all
+}

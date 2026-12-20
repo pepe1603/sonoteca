@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterAlbums, filterArtists, initialOf, placeholderColor } from '../app/utils/library'
+import { filterAlbums, filterArtists, initialOf, loadAllPages, placeholderColor } from '../app/utils/library'
 
 describe('placeholder', () => {
   it('color determinista por id y valido', () => {
@@ -28,5 +28,44 @@ describe('filtros', () => {
   it('artistas por nombre', () => {
     const a = [{ name: 'Sigur Rós' }, { name: 'Blur' }]
     expect(filterArtists(a, 'ros')).toEqual([a[0]])
+  })
+})
+
+describe('loadAllPages', () => {
+  const source = (n: number) => {
+    const calls: [number, number][] = []
+    const fetchPage = async (offset: number, limit: number) => {
+      calls.push([offset, limit])
+      return Array.from({ length: Math.max(0, Math.min(limit, n - offset)) }, (_, i) => offset + i)
+    }
+    return { fetchPage, calls }
+  }
+
+  it('junta todas las paginas hasta una incompleta', async () => {
+    const { fetchPage, calls } = source(1100)
+    const all = await loadAllPages(fetchPage, 500)
+    expect(all).toHaveLength(1100)
+    expect(all[0]).toBe(0)
+    expect(all.at(-1)).toBe(1099)
+    expect(calls).toEqual([[0, 500], [500, 500], [1000, 500]])
+  })
+
+  it('con un total exacto pide una pagina mas, que llega vacia', async () => {
+    const { fetchPage, calls } = source(1000)
+    expect(await loadAllPages(fetchPage, 500)).toHaveLength(1000)
+    expect(calls).toHaveLength(3)
+  })
+
+  it('lista vacia y una sola pagina', async () => {
+    expect(await loadAllPages(source(0).fetchPage, 500)).toEqual([])
+    expect(await loadAllPages(source(3).fetchPage, 500)).toEqual([0, 1, 2])
+  })
+
+  it('propaga el error de una pagina intermedia', async () => {
+    let n = 0
+    await expect(loadAllPages(async () => {
+      if (++n === 2) throw new Error('boom')
+      return new Array(500).fill(0)
+    }, 500)).rejects.toThrow('boom')
   })
 })

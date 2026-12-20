@@ -2,7 +2,7 @@
 import { ChevronLeft, ChevronRight, Disc3, FolderOpen, Grid2x2, Star, House, ImagePlus, KeyRound, List, ListMusic, LogOut, MicVocal, Moon, Music, Search, Settings, Sun, Tags } from 'lucide-vue-next'
 import type { PlayerSong } from './composables/usePlayer'
 import { formatDuration } from './utils/format'
-import { filterAlbums, filterArtists } from './utils/library'
+import { filterAlbums, filterArtists, loadAllPages } from './utils/library'
 import { joinTabs } from './utils/tabs'
 import type { AlbumItem } from './components/AlbumGrid.vue'
 import type { ArtistItem } from './components/ArtistList.vue'
@@ -218,6 +218,8 @@ watch(removed, (ids) => {
   loadPlaylists().catch(auth.expire)
 })
 
+const loadEverySong = () => loadAllPages((offset, limit) => $fetch<PlayerSong[]>('/api/songs', { query: { q: loadedQ || undefined, limit, offset } }))
+
 async function load(reset: boolean) {
   const id = ++req
   loading.value = true
@@ -399,7 +401,7 @@ onMounted(async () => {
             <Skeleton v-else-if="loading && !songs.length" />
             <p v-else-if="!songs.length" class="msg">{{ emptyText('canciones') }}</p>
 
-            <PlayButtons v-if="songs.length" class="px-4 pb-2 lg:px-8" :songs="songs" :note="hasMore ? `Solo se reproducirán las ${songs.length} canciones cargadas, no toda la biblioteca. Pulsa «Cargar más» para incluir más.` : undefined" />
+            <PlayButtons v-if="songs.length" class="px-4 pb-2 lg:px-8" :songs="songs" :load-all="hasMore ? loadEverySong : undefined" />
             <ul v-if="songs.length" class="list">
               <li v-for="(s, i) in songs" :key="s.audioFileId">
                 <SongRow :song="s" :number="i + 1" :active="currentSong?.audioFileId === s.audioFileId" @play="player.play" />

@@ -292,12 +292,17 @@ export function usePlayer() {
     go(song)
   }
 
-  function playAll(list: PlayerSong[], random: boolean, playlistId?: string) {
+  function playAll(list: PlayerSong[], random: boolean, playlistId?: string, pinned = false) {
     const song = pickStart(list, random)
     if (!song) return
     if (shuffle.value !== random) toggleShuffle()
     if (playlistId) playPlaylist(playlistId, list.filter(s => s.audioFileId), song)
-    else {
+    else if (pinned) {
+      queuePlaylistId = null
+      edited = true
+      queue.value = list
+      go(song)
+    } else {
       setQueue(list)
       play(song)
     }
