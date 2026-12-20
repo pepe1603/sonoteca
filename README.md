@@ -34,12 +34,15 @@ Falta:
 ## Docker
 
 ```bash
-cp .env.example .env      # define APP_PASSWORD y SESSION_SECRET (openssl rand -hex 32)
 mkdir -p music            # copia aquí tu música
 docker compose up -d --build
 ```
 
-La app queda en http://localhost:3000. Entra en **Biblioteca / Carpetas**, añade `/music` y se escanea.
+La app queda en http://localhost:3000.
+
+- **Primer acceso:** la contraseña inicial es `cambiame` (o la de `APP_PASSWORD`, si creas un `.env` a partir de `.env.example`). Al entrar te obliga a elegir una nueva; después se cambia en **Ajustes → Cambiar contraseña**, y `APP_PASSWORD` se ignora. **En un servidor público, entra nada más desplegar:** hasta entonces cualquiera que conozca la inicial puede quedarse con la app.
+- **Contraseña olvidada:** `docker compose exec app node .output/server/reset-password.mjs` vuelve a la inicial.
+- Después entra en **Biblioteca / Carpetas**, añade `/music` y se escanea.
 
 - **Datos:** la base y las portadas están en el volumen `data`; la música, en `MUSIC_DIR` (por defecto `./music`). `docker compose down` los conserva; `down -v` borra el volumen.
 - **Actualizar:** `git pull && docker compose up -d --build`. Las migraciones corren solas al arrancar.
@@ -63,8 +66,8 @@ Variables de `.env`:
 
 | Variable | Efecto |
 |---|---|
-| `APP_PASSWORD` | Contraseña de login. En producción es obligatoria: sin ella toda `/api/**` responde 503. En desarrollo, si falta, la autenticación se desactiva y se avisa por consola. |
-| `SESSION_SECRET` | Secreto para firmar la cookie de sesión. Sin él se genera uno aleatorio en cada arranque y las sesiones se pierden al reiniciar. |
+| `APP_PASSWORD` | Contraseña inicial (por defecto `cambiame`). Al primer acceso la app obliga a cambiarla y después este valor se ignora. En desarrollo, si falta y no se ha cambiado, la autenticación se desactiva y se avisa por consola. |
+| `SESSION_SECRET` | Secreto para firmar la cookie de sesión. Sin él se genera uno y se guarda en la base de datos. |
 | `LIBRARY_ROOTS` | Rutas absolutas permitidas para `POST /api/scan`, separadas por `:`. Sin esta variable el scan responde 403. |
 | `ARTWORK_DIR` | Carpeta donde se guardan las portadas de álbum. Por defecto `.data/artwork`. |
 
@@ -175,7 +178,6 @@ Límites:
 
 - Un solo usuario y una sola contraseña.
 - El rate limit usa la IP de la conexión. Detrás de un proxy, define `TRUST_PROXY=1` para usar `X-Forwarded-For`; el proxy debe sobrescribir esa cabecera. El contador vive en memoria.
-- Sin `SESSION_SECRET`, las sesiones se pierden al reiniciar.
 - La cookie es `secure` solo con `NODE_ENV=production`: fuera de localhost hace falta HTTPS.
 
 ## Decisiones y problemas conocidos
@@ -238,7 +240,7 @@ sudo -u musicplayer -H npm run build
 
 ### 3. Cómo encuentra sus archivos
 
-- El build **no lee `.env`**. Las variables tienen que llegar como variables de entorno; de eso se encarga `EnvironmentFile` en systemd. Sin `APP_PASSWORD`, toda `/api/**` responde 503.
+- El build **no lee `.env`**. Las variables tienen que llegar como variables de entorno; de eso se encarga `EnvironmentFile` en systemd. Sin `APP_PASSWORD` la contraseña inicial es `cambiame`.
 - La base de datos (`music-player.db`) y `ARTWORK_DIR` son rutas relativas al **directorio de trabajo**, no a `.output`. Si arrancas desde otra carpeta se crea una base vacía y la API responde 500 (`no such table`).
 
 ### 4. systemd

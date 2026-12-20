@@ -1,10 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, createRouter, defineEventHandler, toWebHandler } from 'h3'
 import { signSession, verifySession, resetLoginLimiter, sessionCookieOptions } from '../server/utils/auth'
 import loginHandler from '../server/api/auth/login.post'
 import logoutHandler from '../server/api/auth/logout.post'
 import meHandler from '../server/api/auth/me.get'
+import passwordHandler from '../server/api/auth/password.post'
 import authMiddleware from '../server/middleware/auth'
+import { migrateTestDb } from './helpers'
+import { settingsRepository } from '../server/repositories'
 
 const DAY = 86_400_000
 const app = createApp()
@@ -14,6 +17,7 @@ app.use(
     .post('/api/auth/login', loginHandler)
     .post('/api/auth/logout', logoutHandler)
     .get('/api/auth/me', meHandler)
+    .post('/api/auth/password', passwordHandler)
     .get('/api/songs', defineEventHandler(() => ({ ok: true }))),
 )
 const handle = toWebHandler(app)
@@ -27,8 +31,18 @@ const login = (body: unknown, ip = '1.1.1.1') =>
 const get = (path: string, cookie?: string) =>
   handle(new Request(`http://x${path}`, { headers: cookie ? { cookie } : {} }))
 
+const changePassword = (body: unknown, cookie?: string) =>
+  handle(new Request('http://x/api/auth/password', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': '2.2.2.2', ...(cookie ? { cookie } : {}) },
+    body: JSON.stringify(body),
+  }))
+const cookieOf = (res: Response) => res.headers.get('set-cookie')!.split(';')[0]!
+
 const env = { ...process.env }
+beforeAll(migrateTestDb)
 beforeEach(() => {
+  settingsRepository.deleteSetting('password_hash')
   process.env.APP_PASSWORD = 'secret-pw'
   process.env.NODE_ENV = 'test'
   process.env.TRUST_PROXY = '1'
@@ -68,7 +82,7 @@ describe('login', () => {
     expect(setCookie).toMatch(/Path=\//)
     const me = await get('/api/auth/me', setCookie.split(';')[0])
     expect(me.status).toBe(200)
-    expect(await me.json()).toEqual({ authenticated: true })
+    expect(await me.json()).toEqual({ authenticated: true, mustChange: true })
   })
   it('401 con password incorrecta', async () => {
     expect((await login({ password: 'nope' })).status).toBe(401)
@@ -104,22 +118,34 @@ describe('middleware', () => {
     expect((await get('/api/auth/me')).status).toBe(401)
   })
   it('con cookie valida pasa; invalida 401', async () => {
+    settingsRepository.setSetting('password_hash', 'x')
     expect((await get('/api/songs', `session=${signSession()}`)).status).toBe(200)
     expect((await get('/api/songs', 'session=xx')).status).toBe(401)
   })
   it('login es libre', async () => {
     expect((await login({ password: 'nope' })).status).toBe(401)
   })
-  it('sin APP_PASSWORD: production 503', async () => {
+  it('sin APP_PASSWORD en production usa la contrasena inicial cambiame', async () => {
     delete process.env.APP_PASSWORD
     process.env.NODE_ENV = 'production'
-    const res = await get('/api/songs', `session=${signSession()}`)
-    expect(res.status).toBe(503)
-    expect((await get('/api/auth/login')).status).toBe(503)
+    expect((await get('/api/songs')).status).toBe(401)
+    expect((await login({ password: 'cambiame' })).status).toBe(200)
   })
-  it('sin APP_PASSWORD: dev libre', async () => {
+  it('sin APP_PASSWORD: dev libre, salvo que ya haya contrasena guardada', async () => {
     delete process.env.APP_PASSWORD
     expect((await get('/api/songs')).status).toBe(200)
+    settingsRepository.setSetting('password_hash', 'x')
+    expect((await get('/api/songs')).status).toBe(401)
+  })
+  it('mientras la contrasena es la inicial solo se permiten las rutas de auth', async () => {
+    const cookie = cookieOf(await login({ password: 'secret-pw' }))
+    expect((await get('/api/songs', cookie)).status).toBe(403)
+    expect((await get('/api/auth/me', cookie)).status).toBe(200)
+  })
+  it('el secreto de sesion se genera y se guarda si no hay SESSION_SECRET', () => {
+    delete process.env.SESSION_SECRET
+    expect(verifySession(signSession())).toBe(true)
+    expect(settingsRepository.getSetting('session_secret')).toMatch(/^[0-9a-f]{64}$/)
   })
 })
 
@@ -134,5 +160,46 @@ describe('cookie de sesion', () => {
     if (flag !== undefined) vi.stubEnv('COOKIE_SECURE', flag)
     expect(sessionCookieOptions().secure).toBe(secure)
     vi.unstubAllEnvs()
+  })
+})
+
+describe('cambio de contrasena', () => {
+  const first = async () => cookieOf(await login({ password: 'secret-pw' }))
+
+  it('rechaza sin sesion, con la actual incorrecta y con una nueva invalida', async () => {
+    const cookie = await first()
+    expect((await changePassword({ current: 'secret-pw', next: 'unaclavelarga' })).status).toBe(401)
+    expect((await changePassword({ current: 'mal', next: 'unaclavelarga' }, cookie)).status).toBe(401)
+    for (const next of ['corta', 'secret-pw', 'x'.repeat(200), 5]) {
+      expect((await changePassword({ current: 'secret-pw', next }, cookie)).status, String(next)).toBe(400)
+    }
+    expect((await changePassword({ current: 5, next: 'unaclavelarga' }, cookie)).status).toBe(400)
+  })
+
+  it('guarda la nueva, mantiene esta sesion y cierra las demas', async () => {
+    const old = await first()
+    const other = cookieOf(await login({ password: 'secret-pw' }))
+    const res = await changePassword({ current: 'secret-pw', next: 'unaclavelarga' }, old)
+    expect(res.status).toBe(200)
+    const fresh = cookieOf(res)
+    expect((await get('/api/songs', fresh)).status).toBe(200)
+    expect((await get('/api/songs', old)).status).toBe(401)
+    expect((await get('/api/songs', other)).status).toBe(401)
+    expect((await login({ password: 'secret-pw' })).status).toBe(401)
+    const again = await login({ password: 'unaclavelarga' })
+    expect(again.status).toBe(200)
+    expect(await again.json()).toEqual({ authenticated: true, mustChange: false })
+    expect(await (await get('/api/auth/me', fresh)).json()).toEqual({ authenticated: true, mustChange: false })
+  })
+
+  it('la contrasena guardada no es el texto plano', async () => {
+    await changePassword({ current: 'secret-pw', next: 'unaclavelarga' }, await first())
+    expect(settingsRepository.getSetting('password_hash')).not.toContain('unaclavelarga')
+  })
+
+  it('los intentos con la actual incorrecta cuentan para el limite', async () => {
+    const cookie = await first()
+    for (let i = 0; i < 5; i++) await changePassword({ current: 'mal', next: 'unaclavelarga' }, cookie)
+    expect((await changePassword({ current: 'secret-pw', next: 'unaclavelarga' }, cookie)).status).toBe(429)
   })
 })

@@ -1,9 +1,15 @@
 const authed = ref<boolean | null>(null)
+const mustChange = ref(false)
 
 const MESSAGES: Record<number, string> = {
   401: 'Contraseña incorrecta',
   429: 'Demasiados intentos, espera un minuto',
-  503: 'Servidor sin contraseña configurada',
+}
+
+const CHANGE_MESSAGES: Record<number, string> = {
+  400: 'La nueva contraseña debe tener de 8 a 128 caracteres y ser distinta de la actual y de la inicial.',
+  401: 'La contraseña actual no es correcta.',
+  429: 'Demasiados intentos, espera un minuto.',
 }
 
 function statusOf(e: any): number | undefined {
@@ -13,7 +19,7 @@ function statusOf(e: any): number | undefined {
 export function useAuth() {
   async function check() {
     try {
-      await $fetch('/api/auth/me')
+      mustChange.value = !!(await $fetch<{ mustChange?: boolean }>('/api/auth/me')).mustChange
       authed.value = true
     } catch (e) {
       if (statusOf(e) === 401 || authed.value === null) authed.value = false
@@ -22,7 +28,7 @@ export function useAuth() {
 
   async function login(password: string): Promise<string> {
     try {
-      await $fetch('/api/auth/login', { method: 'POST', body: { password } })
+      mustChange.value = !!(await $fetch<{ mustChange?: boolean }>('/api/auth/login', { method: 'POST', body: { password } })).mustChange
       authed.value = true
       return ''
     } catch (e) {
@@ -39,9 +45,19 @@ export function useAuth() {
     authed.value = false
   }
 
+  async function changePassword(current: string, next: string): Promise<string> {
+    try {
+      await $fetch('/api/auth/password', { method: 'POST', body: { current, next } })
+      mustChange.value = false
+      return ''
+    } catch (e) {
+      return CHANGE_MESSAGES[statusOf(e) ?? 0] ?? 'No se pudo cambiar la contraseña.'
+    }
+  }
+
   function expire(e: unknown) {
     if (statusOf(e) === 401) authed.value = false
   }
 
-  return { authed, check, login, logout, expire }
+  return { authed, mustChange, check, login, logout, changePassword, expire }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Clock, Disc3, FolderOpen, Grid2x2, ImagePlus, List, ListMusic, LogOut, MicVocal, Moon, Music, Search, Settings, Sun, Tags } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Clock, Disc3, FolderOpen, Grid2x2, ImagePlus, KeyRound, List, ListMusic, LogOut, MicVocal, Moon, Music, Search, Settings, Sun, Tags } from 'lucide-vue-next'
 import type { PlayerSong } from './composables/usePlayer'
 import { formatDuration } from './utils/format'
 import { filterAlbums, filterArtists } from './utils/library'
@@ -13,7 +13,9 @@ const PAGE = 100
 const player = usePlayer()
 const auth = useAuth()
 const toast = useToast()
-const { authed } = auth
+const { authed, mustChange } = auth
+const ready = computed(() => authed.value === true && !mustChange.value)
+const changingPassword = ref(false)
 const { currentSong } = player
 const { theme, init: initTheme, toggle: toggleTheme } = useTheme()
 const { setArt } = useAlbumArt()
@@ -261,7 +263,7 @@ async function logout() {
   }
 }
 
-watch(authed, (ok) => {
+watch(ready, (ok) => {
   if (ok) {
     player.init()
     load(true)
@@ -276,6 +278,7 @@ watch(authed, (ok) => {
     tab.value = 'songs'
     adding.value = null
     deleting.value = null
+    changingPassword.value = false
     menuSong.value = null
     queueOpen.value = false
     expanded.value = false
@@ -312,6 +315,7 @@ onMounted(async () => {
 
 <template>
   <Toasts />
+  <ChangePassword v-if="authed && (mustChange || changingPassword)" :forced="mustChange" @close="changingPassword = false" />
 
   <main v-if="blocked" class="flex min-h-dvh flex-col items-center justify-center gap-4 p-4 text-center">
     <Music :size="44" :stroke-width="1.75" class="text-accent" aria-hidden="true" />
@@ -331,7 +335,7 @@ onMounted(async () => {
     </form>
   </div>
 
-  <div v-else-if="authed" class="flex h-dvh overflow-hidden">
+  <div v-else-if="ready" class="flex h-dvh overflow-hidden">
     <AppSidebar v-model:q="q" class="hidden lg:flex" :tab="tab" :playlist-id="playlistId" :hint="!album && !artist ? hint : ''" @go="goTab" @open="openPlaylist" @create="createPlaylist" />
 
     <div class="relative min-w-0 flex-1">
@@ -354,6 +358,9 @@ onMounted(async () => {
             <div id="settings" popover aria-label="Ajustes" class="glass inset-auto right-3 top-[calc(3.5rem+env(safe-area-inset-top))] m-0 w-56 rounded-xl border border-line bg-modal p-1 text-fg shadow-lg lg:right-8">
               <button type="button" class="row text-sm" popovertarget="settings" popovertargetaction="hide" @click="toggleTheme">
                 <component :is="theme === 'dark' ? Sun : Moon" :size="18" :stroke-width="1.75" aria-hidden="true" /> {{ theme === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro' }}
+              </button>
+              <button type="button" class="row text-sm" popovertarget="settings" popovertargetaction="hide" @click="changingPassword = true">
+                <KeyRound :size="18" :stroke-width="1.75" aria-hidden="true" /> Cambiar contraseña
               </button>
               <button type="button" class="row text-sm" popovertarget="settings" popovertargetaction="hide" @click="confirmLogout = true">
                 <LogOut :size="18" :stroke-width="1.75" aria-hidden="true" /> Cerrar sesión

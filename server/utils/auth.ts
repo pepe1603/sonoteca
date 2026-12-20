@@ -1,29 +1,48 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import type { CookieSerializeOptions } from 'cookie-es'
+import { settingsRepository } from '../repositories'
 
 export const SESSION_COOKIE = 'session'
 const SESSION_MS = 30 * 86_400_000
 const MAX_FAILS = 5
 const WINDOW_MS = 60_000
 
-// Without SESSION_SECRET a random secret is generated at boot, so all sessions are invalidated on restart.
-const secret = process.env.SESSION_SECRET ?? randomBytes(32).toString('hex')
+export const INITIAL_PASSWORD = 'cambiame'
 
-const mac = (data: string) => createHmac('sha256', secret).update(data).digest('hex')
+// Without SESSION_SECRET a random secret is generated once and kept in the database, so restarts keep sessions.
+let storedSecret: string | undefined
+function secret() {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET
+  if (!storedSecret) {
+    storedSecret = settingsRepository.getSetting('session_secret')
+    if (!storedSecret) settingsRepository.setSetting('session_secret', storedSecret = randomBytes(32).toString('hex'))
+  }
+  return storedSecret
+}
+
+const mac = (data: string) => createHmac('sha256', secret()).update(data).digest('hex')
+
+const storedHash = () => settingsRepository.getSetting('password_hash')
+export const initialPassword = () => process.env.APP_PASSWORD || INITIAL_PASSWORD
+export const mustChangePassword = () => !storedHash()
+export const authEnabled = () => process.env.NODE_ENV === 'production' || !!process.env.APP_PASSWORD || !!storedHash()
+
+// Part of the signed session: changing the password invalidates every other session.
+const passwordVersion = () => createHash('sha256').update(storedHash() ?? 'initial').digest('hex').slice(0, 12)
 
 const safeEqual = (a: Buffer, b: Buffer) => a.length === b.length && timingSafeEqual(a, b)
 
 export function signSession(now = Date.now()): string {
-  const exp = String(now + SESSION_MS)
-  return Buffer.from(`${exp}.${mac(exp)}`).toString('base64url')
+  const payload = `${now + SESSION_MS}.${passwordVersion()}`
+  return Buffer.from(`${payload}.${mac(payload)}`).toString('base64url')
 }
 
 export function verifySession(token: string | undefined, now = Date.now()): boolean {
   if (!token) return false
-  const [exp, sig, ...rest] = Buffer.from(token, 'base64url').toString().split('.')
-  if (!exp || !sig || rest.length) return false
-  if (!safeEqual(Buffer.from(sig), Buffer.from(mac(exp)))) return false
-  return Number(exp) > now
+  const [exp, version, sig, ...rest] = Buffer.from(token, 'base64url').toString().split('.')
+  if (!exp || !version || !sig || rest.length) return false
+  if (!safeEqual(Buffer.from(sig), Buffer.from(mac(`${exp}.${version}`)))) return false
+  return Number(exp) > now && version === passwordVersion()
 }
 
 export function sessionCookieOptions(): CookieSerializeOptions {
@@ -36,9 +55,18 @@ export function sessionCookieOptions(): CookieSerializeOptions {
 }
 
 export function checkPassword(input: string): boolean {
-  const expected = process.env.APP_PASSWORD ?? ''
-  const hash = (s: string) => createHash('sha256').update(s).digest()
-  return safeEqual(hash(input), hash(expected))
+  const stored = storedHash()
+  if (stored) {
+    const [salt, hash] = stored.split(':')
+    return !!salt && !!hash && safeEqual(scryptSync(input, Buffer.from(salt, 'hex'), 32), Buffer.from(hash, 'hex'))
+  }
+  const sha = (s: string) => createHash('sha256').update(s).digest()
+  return safeEqual(sha(input), sha(initialPassword()))
+}
+
+export function setPassword(password: string): void {
+  const salt = randomBytes(16)
+  settingsRepository.setSetting('password_hash', `${salt.toString('hex')}:${scryptSync(password, salt, 32).toString('hex')}`)
 }
 
 const fails = new Map<string, number[]>()

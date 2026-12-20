@@ -5,8 +5,8 @@ services:
     ports:
       - "${BIND:-127.0.0.1}:${PORT:-3000}:3000"
     environment:
-      APP_PASSWORD: ${APP_PASSWORD:?define APP_PASSWORD en .env}
-      SESSION_SECRET: ${SESSION_SECRET:?define SESSION_SECRET en .env}
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
     volumes:
       - data:/data
