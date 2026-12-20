@@ -21,12 +21,12 @@ Funciona hoy:
 
 - **Favoritos:** estrella en el reproductor, en la pantalla completa y en el menú ⋯ de cada canción; la lista «Favoritos» muestra primero la última marcada.
 - **Inicio:** pantalla de entrada con saludo, resumen de la biblioteca, «Continuar escuchando», lo escuchado recientemente y las más escuchadas. Con la biblioteca vacía invita a añadir una carpeta.
-- **Biblioteca:** canciones con búsqueda (título, artista, álbum) y paginación; navegación por álbumes, artistas y géneros; carátulas extraídas al escanear y subida manual.
+- **Biblioteca:** canciones con búsqueda (título, artista, álbum) y paginación; navegación por álbumes, artistas y géneros; carátulas extraídas al escanear y subida manual. Sin carátula, cada álbum o canción muestra un degradado propio con círculos suaves, siempre el mismo para el mismo elemento.
 - **Escaneo:** carpetas desde la pestaña Biblioteca o por API, con deduplicación por checksum. Las copias idénticas de una canción se muestran una sola vez. Sin etiqueta de título se usa el nombre del archivo.
-- **Reproducir y Aleatorio:** botones en álbumes, artistas, géneros, playlists, Favoritos, Recientes y Canciones. En Canciones solo cuentan las canciones ya cargadas, y la app lo avisa al pulsar.
+- **Reproducir y Aleatorio:** botones en álbumes, artistas, géneros, playlists, Favoritos, Recientes y Canciones. En Canciones cargan antes toda la biblioteca (respetando la búsqueda), no solo las que ves en pantalla, y la cola completa se mantiene aunque pulses «Cargar más».
 - **Reproducción:** streaming HTTP Range, controles del sistema (Media Session), cola «A continuación», aleatorio y repetir. Se guardan y restauran la última canción, posición, volumen, aleatorio y repetir.
 - **Una sola pestaña:** si abres la app en otra pestaña del mismo navegador, esa queda bloqueada hasta que pulses «Usar aquí», para que la música no suene dos veces.
-- **Historial:** «Recientes» y «Más escuchadas». Una reproducción cuenta tras 30 s escuchados o la mitad de la canción, lo que ocurra antes.
+- **Historial:** «Recientes» y «Más escuchadas». Una reproducción cuenta tras 30 s escuchados o la mitad de la canción, lo que ocurra antes. De cada una se guarda además el tiempo realmente escuchado y si llegó al final (aún no se muestra en la interfaz).
 - **Playlists:** crear, renombrar, borrar, añadir, reordenar y reproducir.
 - **Eliminar canciones:** desde el menú ⋯ de cada fila, «Quitar de la biblioteca» (conserva los archivos y el escaneo los ignora; se recuperan desde Biblioteca) o «Eliminar del disco» (borra los archivos para siempre). Además, limpieza de archivos que ya no existen.
 - **Editar información:** en el menú ⋯ de una canción, «Editar información…» cambia título, artista, álbum y número de pista (solo en la base de datos, no en las etiquetas de los archivos). Escribir un artista o álbum que ya existe lo une a él.
@@ -38,7 +38,7 @@ Funciona hoy:
 Falta:
 
 - Probar el despliegue en un VPS real y con HTTPS (el reverse proxy con certificado aún no está en el `docker-compose.yml`).
-- Guardar cuánto escuchaste cada canción: `play_history.completed_at` y `duration_played_ms` siguen vacíos.
+- Mostrar en la interfaz el tiempo escuchado, y podar el historial, que crece sin límite.
 
 ## Docker
 
