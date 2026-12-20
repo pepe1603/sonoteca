@@ -35,25 +35,29 @@ function filesToUnlink(paths: string[]): string[] {
   })
 }
 
-export function deleteSongFiles(audioFileId: string, fromDisk: boolean) {
-  const copies = identicalCopies(audioFileId)
-  const ids = copies.map((copy) => copy.id)
+export function removeFiles(files: { id: string, path: string }[], fromDisk: boolean) {
+  const ids = files.map((file) => file.id)
 
   if (!fromDisk) {
-    excludedFileRepository.excludePaths(copies.map((copy) => copy.path))
+    excludedFileRepository.excludePaths(files.map((file) => file.path))
     cleanupRepository.removeAudioFiles(ids)
-    return { audioFileIds: ids }
+    return
   }
 
-  const doomed = filesToUnlink(copies.map((copy) => copy.path))
-  const gone = new Set(copies.map((copy) => copy.path).filter((path) => !doomed.includes(path)))
+  const doomed = filesToUnlink(files.map((file) => file.path))
+  const gone = new Set(files.map((file) => file.path).filter((path) => !doomed.includes(path)))
   try {
     for (const path of doomed) {
       unlinkSync(path)
       gone.add(path)
     }
   } finally {
-    cleanupRepository.removeAudioFiles(copies.filter((copy) => gone.has(copy.path)).map((copy) => copy.id))
+    cleanupRepository.removeAudioFiles(files.filter((file) => gone.has(file.path)).map((file) => file.id))
   }
-  return { audioFileIds: ids }
+}
+
+export function deleteSongFiles(audioFileId: string, fromDisk: boolean) {
+  const copies = identicalCopies(audioFileId)
+  removeFiles(copies, fromDisk)
+  return { audioFileIds: copies.map((copy) => copy.id) }
 }

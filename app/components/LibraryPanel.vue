@@ -232,4 +232,6 @@ onMounted(load)
       </div>
     </template>
   </template>
+
+  <DuplicatesPanel @changed="emit('scanned')" />
 </template>

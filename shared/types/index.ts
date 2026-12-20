@@ -46,3 +46,32 @@ export interface MissingPreview {
   songsRemoved: number
   playlistsAffected: number
 }
+
+export interface DupFile {
+  audioFileId: string
+  path: string
+  format: string
+  bitrate: number | null
+  fileSize: number
+  durationMs: number
+}
+
+export interface DupItem {
+  songId: string
+  albumTitle: string | null
+  keep: boolean
+  files: DupFile[]
+}
+
+export interface DupGroup {
+  id: string
+  title: string
+  artistName: string | null
+  items: DupItem[]
+}
+
+export interface DuplicatesResult {
+  identical: DupGroup[]
+  similar: DupGroup[]
+  reclaimableBytes: number
+}

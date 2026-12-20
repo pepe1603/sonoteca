@@ -26,6 +26,7 @@ Funciona hoy:
 - **Historial:** «Recientes» y «Más escuchadas». Una reproducción cuenta tras 30 s escuchados o la mitad de la canción, lo que ocurra antes.
 - **Playlists:** crear, renombrar, borrar, añadir, reordenar y reproducir.
 - **Eliminar canciones:** desde el menú ⋯ de cada fila, «Quitar de la biblioteca» (conserva los archivos y el escaneo los ignora; se recuperan desde Biblioteca) o «Eliminar del disco» (borra los archivos para siempre). Además, limpieza de archivos que ya no existen.
+- **Duplicados:** en Biblioteca, «Buscar duplicados» lista las copias idénticas (marcadas para quitar todas menos una) y los posibles duplicados (mismo título, artista y duración casi igual; siempre sin marcar). Se quitan de la biblioteca o también del disco.
 - **Avisos:** los resultados de cada acción salen como notificaciones flotantes.
 - **Acceso:** un solo usuario. Contraseña inicial que obliga a cambiarla al entrar, y cambio posterior en Ajustes.
 - **Despliegue:** `docker compose`, o [sin Docker](#despliegue-sin-docker) con systemd y nginx.
@@ -162,6 +163,8 @@ Todo `/api/**` exige sesión, salvo `POST /api/auth/login`.
 | DELETE | `/api/audio/:audioFileId` | `{ fromDisk }`; quita la canción (y sus copias idénticas) de la biblioteca o también del disco, solo dentro de `LIBRARY_ROOTS` |
 | GET | `/api/library/excluded` | `{ count }` de archivos quitados de la biblioteca que el escaneo ignora |
 | DELETE | `/api/library/excluded` | Vuelve a permitir esos archivos en el próximo escaneo |
+| GET | `/api/library/duplicates` | Grupos de copias idénticas y de posibles duplicados, con el elemento que se propone conservar |
+| DELETE | `/api/library/duplicates` | `{ audioFileIds, fromDisk }`; quita esos archivos; nunca deja un grupo vacío (400) |
 | GET | `/api/library/missing` | Vista previa de archivos que ya no existen (`missing`) y de los que no se pueden comprobar (`unknown`) |
 | DELETE | `/api/library/missing` | `{ audioFileIds }`; quita de la biblioteca los que siguen faltando; no toca el disco, no se puede deshacer (409 si hay un escaneo en curso) |
 | GET | `/api/folders` | Carpetas registradas y `roots` (`LIBRARY_ROOTS`) |
