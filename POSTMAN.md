@@ -10,7 +10,7 @@ Reproductor de música local (Nuxt + SQLite). La API expone JSON desde `http://l
    npm run dev
    ```
 
-2. En Postman crea una **Collection** (p. ej. `music-player`) y define una variable de entorno en espejo de la colección / entorno global:
+2. En Postman crea una **Collection** (p. ej. `sonoteca`) y define una variable de entorno en espejo de la colección / entorno global:
 
    | Variable | Valor |
    |---|---|
@@ -55,7 +55,7 @@ pm.collectionVariables.set('songId', res[0].id);
 
 ```json
 {
-  "path": "/home/pepe-dev/Projects/personal/music-player/test-music",
+  "path": "/home/usuario/Música/test-music",
   "name": "test-music"
 }
 ```
