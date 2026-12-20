@@ -9,7 +9,7 @@ RUN npm run build \
   && cp docker/reset-password.mjs .output/server/reset-password.mjs
 
 FROM node:24-bookworm-slim
-ENV NODE_ENV=production MUSIC_PLAYER_DB=/data/music-player.db ARTWORK_DIR=/data/artwork LIBRARY_ROOTS=/music
+ENV NODE_ENV=production SONOTECA_DB=/data/sonoteca.db ARTWORK_DIR=/data/artwork LIBRARY_ROOTS=/music
 WORKDIR /app
 COPY --from=build /app/.output ./.output
 COPY server/database/migrations ./migrations

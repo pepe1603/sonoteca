@@ -72,7 +72,7 @@ npm run db:migrate
 npm run dev
 ```
 
-La app queda en http://localhost:3000. La base de datos es `music-player.db` en la raíz. La app no aplica migraciones sola: hay que correr `npm run db:migrate` antes del primer arranque. `MUSIC_PLAYER_DB` cambia la DB que usa la app (los tests la usan con `:memory:`), pero `db:migrate` sigue apuntando a `music-player.db` porque así lo define `drizzle.config.ts`.
+La app queda en http://localhost:3000. La base de datos es `sonoteca.db` en la raíz. La app no aplica migraciones sola: hay que correr `npm run db:migrate` antes del primer arranque. `SONOTECA_DB` cambia la DB que usa la app (los tests la usan con `:memory:`), pero `db:migrate` sigue apuntando a `sonoteca.db` porque así lo define `drizzle.config.ts`.
 
 Variables de `.env`:
 
@@ -263,12 +263,12 @@ sudo -u sonoteca -H npm run build
 ```
 
 - No instales con `NODE_ENV=production` ni con `--omit=dev`: `nuxt build` y `drizzle-kit` necesitan las dependencias de desarrollo.
-- `db:migrate` siempre migra `music-player.db` en la carpeta del proyecto (`drizzle.config.ts`). **No definas `MUSIC_PLAYER_DB` en producción**: la app usaría otra base que las migraciones no tocan.
+- `db:migrate` siempre migra `sonoteca.db` en la carpeta del proyecto (`drizzle.config.ts`). **No definas `SONOTECA_DB` en producción**: la app usaría otra base que las migraciones no tocan.
 
 ### 3. Cómo encuentra sus archivos
 
 - El build **no lee `.env`**. Las variables tienen que llegar como variables de entorno; de eso se encarga `EnvironmentFile` en systemd. Sin `APP_PASSWORD` la contraseña inicial es `cambiame`.
-- La base de datos (`music-player.db`) y `ARTWORK_DIR` son rutas relativas al **directorio de trabajo**, no a `.output`. Si arrancas desde otra carpeta se crea una base vacía y la API responde 500 (`no such table`).
+- La base de datos (`sonoteca.db`) y `ARTWORK_DIR` son rutas relativas al **directorio de trabajo**, no a `.output`. Si arrancas desde otra carpeta se crea una base vacía y la API responde 500 (`no such table`).
 
 ### 4. systemd
 
@@ -337,7 +337,7 @@ Hay que guardar la base, las portadas y `.env`. Con el servicio parado, para que
 
 ```bash
 sudo systemctl stop sonoteca
-sudo sh -c 'umask 077; tar -C /opt/sonoteca -czf /root/sonoteca-$(date +%F-%H%M).tar.gz music-player.db .data/artwork .env'
+sudo sh -c 'umask 077; tar -C /opt/sonoteca -czf /root/sonoteca-$(date +%F-%H%M).tar.gz sonoteca.db .data/artwork .env'
 sudo systemctl start sonoteca
 ```
 
@@ -375,7 +375,7 @@ shared/types/ Tipos compartidos frontend/backend
 tests/        Vitest: API (auth, scan, songs, stream, playlists, historial…) y utilidades del cliente
 ```
 
-- `npm test` corre Vitest (DB SQLite en memoria vía `MUSIC_PLAYER_DB=:memory:`, no toca tu `music-player.db`).
+- `npm test` corre Vitest (DB SQLite en memoria vía `SONOTECA_DB=:memory:`, no toca tu `sonoteca.db`).
 - Cambios de schema: `npm run db:generate` y luego `npm run db:migrate`.
 - TypeScript estricto, imports relativos en `server/`, IDs con `nanoid()`, `eq()` explícito en Drizzle.
 - Commits con conventional commits (`feat:`, `fix:`, `docs:`).

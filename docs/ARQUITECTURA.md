@@ -158,7 +158,7 @@ npm run db:generate    # Genera migración SQL desde schema
 npm run db:migrate     # Ejecuta migraciones pendientes
 npm run db:push        # Empuja schema a la DB (dev)
 npm run db:studio      # Abre Drizzle Studio
-npm test               # Vitest (usa DB en memoria vía MUSIC_PLAYER_DB=:memory:)
+npm test               # Vitest (usa DB en memoria vía SONOTECA_DB=:memory:)
 ```
 
 ## Problemas conocidos / pendientes
@@ -173,7 +173,7 @@ npm test               # Vitest (usa DB en memoria vía MUSIC_PLAYER_DB=:memory:
 ## Configuraciones importantes
 
 - `nuxt.config.ts`: `nitro.rollupConfig.external: ['better-sqlite3']` — clave para que el módulo nativo CJS funcione en Nitro (requiere `require`, rompe en ESM bundle).
-- `drizzle.config.ts`: schema en `./server/database/schema/index.ts`, migraciones en `./server/database/migrations`, DB `music-player.db` (ignorada en git).
+- `drizzle.config.ts`: schema en `./server/database/schema/index.ts`, migraciones en `./server/database/migrations`, DB `sonoteca.db` (ignorada en git).
 
 ## Convenciones de código
 

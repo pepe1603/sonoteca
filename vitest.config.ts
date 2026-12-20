@@ -4,6 +4,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    env: { MUSIC_PLAYER_DB: ':memory:' },
+    env: { SONOTECA_DB: ':memory:' },
   },
 })

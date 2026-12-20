@@ -5,6 +5,6 @@ export default defineConfig({
   out: './server/database/migrations',
   dialect: 'sqlite',
   dbCredentials: {
-    url: 'music-player.db',
+    url: 'sonoteca.db',
   },
 })
