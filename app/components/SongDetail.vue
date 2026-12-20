@@ -8,7 +8,7 @@ defineEmits<{ back: [] }>()
 
 const player = usePlayer()
 const auth = useAuth()
-const { removed } = useSongMenu()
+const { removed, edited } = useSongMenu()
 const { currentSong } = player
 const songs = ref<PlayerSong[]>([])
 const loading = ref(true)
@@ -36,7 +36,7 @@ async function load() {
 }
 
 onMounted(load)
-watch(removed, load)
+watch([removed, edited], load)
 </script>
 
 <template>

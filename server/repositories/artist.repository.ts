@@ -12,6 +12,10 @@ export interface ArtistRow {
   updatedAt: Date
 }
 
+export function getArtistById(id: string): ArtistRow | undefined {
+  return db.select().from(artists).where(eq(artists.id, id)).get()
+}
+
 export function getArtistByName(name: string): ArtistRow | undefined {
   return db.select().from(artists).where(eq(artists.name, name)).get()
 }

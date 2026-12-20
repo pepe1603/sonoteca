@@ -48,7 +48,8 @@ const artist = ref<ArtistItem | null>(null)
 const genre = ref<GenreItem | null>(null)
 const adding = ref<PlayerSong | null>(null)
 const deleting = ref<PlayerSong | null>(null)
-const { menuSong, removed } = useSongMenu()
+const { menuSong, removed, edited } = useSongMenu()
+const editing = ref<PlayerSong | null>(null)
 const favorites = useFavorites()
 const queueOpen = ref(false)
 const expanded = ref(false)
@@ -240,6 +241,13 @@ async function load(reset: boolean) {
   }
 }
 
+watch(edited, (e) => {
+  if (!e) return
+  songs.value = songs.value.map(s => (s.id === e.id ? { ...s, ...e } as PlayerSong : s))
+  for (const list of [albums, artists, genres]) if (list.loaded.value) list.load()
+  loadPlaylists().catch(auth.expire)
+})
+
 watch(songs, l => player.setQueue(l))
 
 watch(q, () => {
@@ -285,6 +293,7 @@ watch(ready, (ok) => {
     tab.value = 'home'
     adding.value = null
     deleting.value = null
+    editing.value = null
     changingPassword.value = false
     menuSong.value = null
     queueOpen.value = false
@@ -488,7 +497,8 @@ onMounted(async () => {
     </div>
 
     <ConfirmDialog v-if="confirmLogout" title="Cerrar sesión" text="¿Seguro que quieres cerrar sesión?" confirm-label="Cerrar sesión" :icon="LogOut" @confirm="logout" @close="confirmLogout = false" />
-    <SongMenu v-if="menuSong" :song="menuSong" @add="adding = $event" @delete="deleting = $event" @close="menuSong = null" />
+    <SongMenu v-if="menuSong" :song="menuSong" @add="adding = $event" @edit="editing = $event" @delete="deleting = $event" @close="menuSong = null" />
+    <EditSong v-if="editing" :song="editing" @close="editing = null" />
     <DeleteSong v-if="deleting" :song="deleting" @close="deleting = null" />
     <AddToPlaylist v-if="adding" :song="adding" @close="adding = null" />
     <NowPlaying v-if="expanded" @close="expanded = false" @queue="queueOpen = true" />

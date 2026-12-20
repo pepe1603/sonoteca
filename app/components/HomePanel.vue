@@ -9,7 +9,7 @@ const player = usePlayer()
 const auth = useAuth()
 const { currentSong, isPlaying } = player
 const { artFor } = useAlbumArt()
-const { menuSong, removed } = useSongMenu()
+const { menuSong, removed, edited } = useSongMenu()
 const recent = ref<PlayerSong[]>([])
 const top = ref<(PlayerSong & { plays?: number })[]>([])
 const counts = ref<{ songs: number, albums: number, artists: number } | null>(null)
@@ -45,7 +45,7 @@ function playFrom(list: PlayerSong[], song: PlayerSong) {
 }
 
 onMounted(load)
-watch(removed, load)
+watch([removed, edited], load)
 </script>
 
 <template>

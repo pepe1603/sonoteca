@@ -30,6 +30,23 @@ export function countPlaylistsWith(songIds: Set<string>): number {
   return new Set(rows.filter((row) => songIds.has(row.songId)).map((row) => row.playlistId)).size
 }
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0]
+
+export function pruneOrphans(tx: Tx, albumIds: Set<string>, artistIds: Set<string>) {
+    for (const albumId of albumIds) {
+      if (tx.select({ id: songs.id }).from(songs).where(eq(songs.albumId, albumId)).get()) continue
+      const album = tx.select().from(albums).where(eq(albums.id, albumId)).get()
+      if (album?.artistId) artistIds.add(album.artistId)
+      tx.delete(albums).where(eq(albums.id, albumId)).run()
+    }
+
+    for (const artistId of artistIds) {
+      if (tx.select({ id: songs.id }).from(songs).where(eq(songs.artistId, artistId)).get()) continue
+      if (tx.select({ id: albums.id }).from(albums).where(eq(albums.artistId, artistId)).get()) continue
+      tx.delete(artists).where(eq(artists.id, artistId)).run()
+    }
+}
+
 export function removeAudioFiles(ids: string[]): { removedFiles: number, removedSongs: number } {
   return db.transaction((tx) => {
     const doomed = new Set(ids)
@@ -63,18 +80,7 @@ export function removeAudioFiles(ids: string[]): { removedFiles: number, removed
       removedSongs++
     }
 
-    for (const albumId of albumIds) {
-      if (tx.select({ id: songs.id }).from(songs).where(eq(songs.albumId, albumId)).get()) continue
-      const album = tx.select().from(albums).where(eq(albums.id, albumId)).get()
-      if (album?.artistId) artistIds.add(album.artistId)
-      tx.delete(albums).where(eq(albums.id, albumId)).run()
-    }
-
-    for (const artistId of artistIds) {
-      if (tx.select({ id: songs.id }).from(songs).where(eq(songs.artistId, artistId)).get()) continue
-      if (tx.select({ id: albums.id }).from(albums).where(eq(albums.artistId, artistId)).get()) continue
-      tx.delete(artists).where(eq(artists.id, artistId)).run()
-    }
+    pruneOrphans(tx, albumIds, artistIds)
 
     return { removedFiles, removedSongs }
   })

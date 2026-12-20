@@ -60,6 +60,10 @@ export function setSongTitle(songId: string, title: string): void {
   db.update(songs).set({ title, updatedAt: new Date() }).where(eq(songs.id, songId)).run()
 }
 
+export function updateSong(songId: string, data: { title?: string, artistId?: string | null, albumId?: string | null, trackNumber?: number | null }): void {
+  db.update(songs).set({ ...data, updatedAt: new Date() }).where(eq(songs.id, songId)).run()
+}
+
 export function setSongAlbum(songId: string, albumId: string): void {
   db.update(songs).set({ albumId, updatedAt: new Date() }).where(eq(songs.id, songId)).run()
 }

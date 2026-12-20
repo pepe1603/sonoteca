@@ -5,7 +5,7 @@ const player = usePlayer()
 const auth = useAuth()
 const favorites = useFavorites()
 const { currentSong } = player
-const { removed } = useSongMenu()
+const { removed, edited } = useSongMenu()
 const songs = ref<PlayerSong[]>([])
 const loading = ref(true)
 const error = ref('')
@@ -28,7 +28,7 @@ async function load() {
 }
 
 onMounted(load)
-watch([removed, favorites.version], load)
+watch([removed, edited, favorites.version], load)
 </script>
 
 <template>

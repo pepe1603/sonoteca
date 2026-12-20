@@ -26,6 +26,7 @@ Funciona hoy:
 - **Historial:** «Recientes» y «Más escuchadas». Una reproducción cuenta tras 30 s escuchados o la mitad de la canción, lo que ocurra antes.
 - **Playlists:** crear, renombrar, borrar, añadir, reordenar y reproducir.
 - **Eliminar canciones:** desde el menú ⋯ de cada fila, «Quitar de la biblioteca» (conserva los archivos y el escaneo los ignora; se recuperan desde Biblioteca) o «Eliminar del disco» (borra los archivos para siempre). Además, limpieza de archivos que ya no existen.
+- **Editar información:** en el menú ⋯ de una canción, «Editar información…» cambia título, artista, álbum y número de pista (solo en la base de datos, no en las etiquetas de los archivos). Escribir un artista o álbum que ya existe lo une a él.
 - **Duplicados:** en Biblioteca, «Buscar duplicados» lista las copias idénticas (marcadas para quitar todas menos una) y los posibles duplicados (mismo título, artista y duración casi igual; siempre sin marcar). Se quitan de la biblioteca o también del disco.
 - **Avisos:** los resultados de cada acción salen como notificaciones flotantes.
 - **Acceso:** un solo usuario. Contraseña inicial que obliga a cambiarla al entrar, y cambio posterior en Ajustes.
@@ -145,6 +146,8 @@ Todo `/api/**` exige sesión, salvo `POST /api/auth/login`.
 | POST | `/api/auth/password` | `{ current, next }`; guarda la nueva contraseña (8-128 caracteres, distinta de la actual y de la inicial) y cierra las demás sesiones |
 | GET | `/api/health` | Estado de la API y conteos de la DB |
 | GET | `/api/songs` | Canciones con audio (copias idénticas, una vez); query `q`, `limit` (1-500), `offset`, `audioFileId`, `albumId`, `artistId`, `genreId` |
+| GET | `/api/songs/:id` | Título, artista, álbum y pista de una canción |
+| PATCH | `/api/songs/:id` | `{ title?, artist?, album?, trackNumber? }`; edita la canción (404 si no existe, 400 si es inválido) |
 | GET | `/api/artists` | Artistas con `albumCount` y `songCount` |
 | GET | `/api/albums` | Álbumes con `artistName`, `songCount` y `hasArtwork` |
 | GET | `/api/albums/:id/artwork` | Portada del álbum (404 si no hay) |

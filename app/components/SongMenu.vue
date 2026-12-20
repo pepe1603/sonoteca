@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { Star, ListPlus, Plus, Trash2 } from 'lucide-vue-next'
+import { ListPlus, Pencil, Plus, Star, Trash2 } from 'lucide-vue-next'
 import type { PlayerSong } from '../composables/usePlayer'
 
 const props = defineProps<{ song: PlayerSong }>()
-const emit = defineEmits<{ add: [song: PlayerSong], delete: [song: PlayerSong], close: [] }>()
+const emit = defineEmits<{ add: [song: PlayerSong], edit: [song: PlayerSong], delete: [song: PlayerSong], close: [] }>()
 
 const player = usePlayer()
 const toast = useToast()
@@ -24,6 +24,11 @@ function favorite() {
 function add() {
   dialog.value?.close()
   emit('add', props.song)
+}
+
+function edit() {
+  dialog.value?.close()
+  emit('edit', props.song)
 }
 
 function remove() {
@@ -51,6 +56,11 @@ onMounted(() => dialog.value?.showModal())
       <li>
         <button type="button" class="row !py-3" @click="add">
           <Plus :size="18" :stroke-width="1.75" class="shrink-0 text-accent" aria-hidden="true" /> Añadir a playlist
+        </button>
+      </li>
+      <li>
+        <button type="button" class="row !py-3" @click="edit">
+          <Pencil :size="18" :stroke-width="1.75" class="shrink-0 text-accent" aria-hidden="true" /> Editar información…
         </button>
       </li>
       <li>

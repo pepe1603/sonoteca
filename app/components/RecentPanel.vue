@@ -6,7 +6,7 @@ const player = usePlayer()
 const auth = useAuth()
 const { currentSong } = player
 const { artFor } = useAlbumArt()
-const { menuSong, removed } = useSongMenu()
+const { menuSong, removed, edited } = useSongMenu()
 const songs = ref<(PlayerSong & { plays?: number })[]>([])
 const sort = ref<'recent' | 'plays'>('recent')
 const SORTS = [{ id: 'recent', label: 'Recientes' }, { id: 'plays', label: 'Más escuchadas' }] as const
@@ -33,7 +33,7 @@ async function load() {
 }
 
 onMounted(load)
-watch([removed, sort], load)
+watch([removed, edited, sort], load)
 </script>
 
 <template>

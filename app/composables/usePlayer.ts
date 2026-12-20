@@ -303,6 +303,13 @@ export function usePlayer() {
     }
   }
 
+  function updateSong(patch: Partial<PlayerSong> & { id: string }) {
+    const apply = (s: PlayerSong) => (s.id === patch.id ? { ...s, ...patch } : s)
+    if (currentSong.value) currentSong.value = apply(currentSong.value)
+    queue.value = queue.value.map(apply)
+    browsed = browsed.map(apply)
+  }
+
   function syncPlaylist(playlistId: string, list: PlayerSong[]) {
     if (queuePlaylistId !== playlistId) return
     if (!list.length) queuePlaylistId = null
@@ -365,5 +372,5 @@ export function usePlayer() {
     history.value = history.value.filter(k => !keys.has(k))
   }
 
-  return { save, forget, currentSong, isPlaying, playError, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, playAll, playPlaylist, syncPlaylist, upNext, jump: go, playNext, removeFromQueue, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
+  return { save, forget, currentSong, isPlaying, playError, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, updateSong, play, playAll, playPlaylist, syncPlaylist, upNext, jump: go, playNext, removeFromQueue, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
 }
