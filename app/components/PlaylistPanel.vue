@@ -170,6 +170,7 @@ watch(removed, load)
         <h2 class="min-w-0 flex-1 truncate text-xl font-bold tracking-tight">{{ selected.name }}</h2>
       </div>
       <div class="form">
+        <PlayButtons :songs="songs" :playlist-id="selected.id" :disabled="loading" />
         <button id="rename-button" type="button" class="btn" aria-haspopup="dialog" aria-label="Renombrar playlist" @click="startRename">
           <Pencil :size="16" :stroke-width="1.75" aria-hidden="true" /> Renombrar
         </button>

@@ -1,5 +1,5 @@
 import { listenTick, newListen } from '../utils/history'
-import { currentKey, insertNext, keyOf, pickNext, pickPrev, remember, removeKey, reshuffle, upcoming, type RepeatMode } from '../utils/queue'
+import { currentKey, insertNext, keyOf, pickNext, pickPrev, pickStart, remember, removeKey, reshuffle, upcoming, type RepeatMode } from '../utils/queue'
 
 export interface PlayerSong {
   id: string
@@ -292,6 +292,17 @@ export function usePlayer() {
     go(song)
   }
 
+  function playAll(list: PlayerSong[], random: boolean, playlistId?: string) {
+    const song = pickStart(list, random)
+    if (!song) return
+    if (shuffle.value !== random) toggleShuffle()
+    if (playlistId) playPlaylist(playlistId, list.filter(s => s.audioFileId), song)
+    else {
+      setQueue(list)
+      play(song)
+    }
+  }
+
   function syncPlaylist(playlistId: string, list: PlayerSong[]) {
     if (queuePlaylistId !== playlistId) return
     if (!list.length) queuePlaylistId = null
@@ -354,5 +365,5 @@ export function usePlayer() {
     history.value = history.value.filter(k => !keys.has(k))
   }
 
-  return { save, forget, currentSong, isPlaying, playError, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, playPlaylist, syncPlaylist, upNext, jump: go, playNext, removeFromQueue, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
+  return { save, forget, currentSong, isPlaying, playError, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, playAll, playPlaylist, syncPlaylist, upNext, jump: go, playNext, removeFromQueue, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
 }

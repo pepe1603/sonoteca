@@ -42,6 +42,7 @@ watch([removed, sort], load)
     <div class="form !py-2" role="group" aria-label="Orden del historial">
       <button v-for="s in SORTS" :key="s.id" type="button" class="btn !py-1.5" :class="sort === s.id && 'btn-accent'" :aria-pressed="sort === s.id" @click="sort = s.id">{{ s.label }}</button>
     </div>
+    <PlayButtons v-if="songs.length && !loading" class="px-4 pb-2 lg:px-8" :songs="songs" />
     <p v-if="error" role="alert" class="msg err">
       {{ error }} <button type="button" class="btn" @click="load">Reintentar</button>
     </p>

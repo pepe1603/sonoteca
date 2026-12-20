@@ -20,6 +20,7 @@ Funciona hoy:
 - **Inicio:** pantalla de entrada con saludo, resumen de la biblioteca, «Continuar escuchando», lo escuchado recientemente y las más escuchadas. Con la biblioteca vacía invita a añadir una carpeta.
 - **Biblioteca:** canciones con búsqueda (título, artista, álbum) y paginación; navegación por álbumes, artistas y géneros; carátulas extraídas al escanear y subida manual.
 - **Escaneo:** carpetas desde la pestaña Biblioteca o por API, con deduplicación por checksum. Las copias idénticas de una canción se muestran una sola vez. Sin etiqueta de título se usa el nombre del archivo.
+- **Reproducir y Aleatorio:** botones en álbumes, artistas, géneros, playlists, Favoritos, Recientes y Canciones. En Canciones solo cuentan las canciones ya cargadas, y la app lo avisa al pulsar.
 - **Reproducción:** streaming HTTP Range, controles del sistema (Media Session), cola «A continuación», aleatorio y repetir. Se guardan y restauran la última canción, posición, volumen, aleatorio y repetir.
 - **Una sola pestaña:** si abres la app en otra pestaña del mismo navegador, esa queda bloqueada hasta que pulses «Usar aquí», para que la música no suene dos veces.
 - **Historial:** «Recientes» y «Más escuchadas». Una reproducción cuenta tras 30 s escuchados o la mitad de la canción, lo que ocurra antes.

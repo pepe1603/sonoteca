@@ -230,6 +230,7 @@ async function load(reset: boolean) {
     if (id !== req) return
     songs.value = reset ? page : [...songs.value, ...page]
     hasMore.value = page.length === PAGE
+    if (!reset && !hasMore.value) toast.success(loadedQ ? `Ya se muestran todos los resultados (${songs.value.length}).` : `Ya están cargadas todas las canciones de la biblioteca (${songs.value.length}).`)
   } catch (e) {
     auth.expire(e)
     if (id !== req) return
@@ -389,6 +390,7 @@ onMounted(async () => {
             <Skeleton v-else-if="loading && !songs.length" />
             <p v-else-if="!songs.length" class="msg">{{ emptyText('canciones') }}</p>
 
+            <PlayButtons v-if="songs.length" class="px-4 pb-2 lg:px-8" :songs="songs" :note="hasMore ? `Solo se reproducirán las ${songs.length} canciones cargadas, no toda la biblioteca. Pulsa «Cargar más» para incluir más.` : undefined" />
             <ul v-if="songs.length" class="list">
               <li v-for="(s, i) in songs" :key="s.audioFileId">
                 <SongRow :song="s" :number="i + 1" :active="currentSong?.audioFileId === s.audioFileId" @play="player.play" />

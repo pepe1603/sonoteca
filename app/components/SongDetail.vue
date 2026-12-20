@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, Music, Play, Shuffle } from 'lucide-vue-next'
+import { ChevronLeft, Music } from 'lucide-vue-next'
 import type { PlayerSong } from '../composables/usePlayer'
 import { byTrack } from '../utils/library'
 
@@ -9,12 +9,11 @@ defineEmits<{ back: [] }>()
 const player = usePlayer()
 const auth = useAuth()
 const { removed } = useSongMenu()
-const { currentSong, shuffle } = player
+const { currentSong } = player
 const songs = ref<PlayerSong[]>([])
 const loading = ref(true)
 const error = ref('')
 const isAlbum = computed(() => 'albumId' in props.query)
-const playable = computed(() => songs.value.filter(s => s.audioFileId))
 
 async function load() {
   loading.value = true
@@ -34,12 +33,6 @@ async function load() {
   } finally {
     loading.value = false
   }
-}
-
-function playAll(random: boolean) {
-  if (shuffle.value !== random) player.toggleShuffle()
-  player.setQueue(songs.value)
-  player.play(playable.value[random ? Math.floor(Math.random() * playable.value.length) : 0]!)
 }
 
 onMounted(load)
@@ -64,14 +57,7 @@ watch(removed, load)
       <div class="min-w-0 max-w-full flex-1">
         <h2 class="break-words text-2xl font-bold tracking-tight lg:text-3xl">{{ title }}</h2>
         <p class="break-words text-fg-2">{{ subtitle }}</p>
-        <div class="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
-          <button type="button" class="btn btn-accent" :disabled="loading || !playable.length" @click="playAll(false)">
-            <Play :size="16" :stroke-width="2" fill="currentColor" aria-hidden="true" /> Reproducir
-          </button>
-          <button type="button" class="btn btn-soft" :disabled="loading || !playable.length" @click="playAll(true)">
-            <Shuffle :size="16" :stroke-width="2" aria-hidden="true" /> Aleatorio
-          </button>
-        </div>
+        <PlayButtons class="mt-3 sm:justify-start" :songs="songs" :disabled="loading" />
         <slot />
       </div>
     </div>

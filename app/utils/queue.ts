@@ -88,3 +88,8 @@ export function pickPrev(o: {
   const i = o.list.findIndex(s => keyOf(s) === o.currentId)
   return i > 0 ? { id: keyOf(o.list[i - 1]!) } : { restart: true }
 }
+
+export function pickStart<T extends Item>(list: T[], random: boolean, rand = Math.random): T | undefined {
+  const playable = list.filter(s => s.audioFileId)
+  return playable[random ? Math.floor(rand() * playable.length) : 0]
+}

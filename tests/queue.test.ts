@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { insertNext, keyOf, pickNext, pickPrev, remember, removeKey, reshuffle, upcoming, type RepeatMode } from '../app/utils/queue'
+import { insertNext, keyOf, pickNext, pickPrev, remember, removeKey, reshuffle, upcoming, pickStart, type RepeatMode } from '../app/utils/queue'
 
 const list = ['a', 'b', 'c', 'd'].map(audioFileId => ({ audioFileId }))
 const base = { list, currentId: 'b', shuffle: false, repeatMode: 'off' as const, history: [] as string[], auto: true, rank: () => 0 }
@@ -138,5 +138,24 @@ describe('upcoming', () => {
     const ranks = new Map([['q1', -1], ['q2', -2], ['a', 0.5]])
     reshuffle(ranks, ['q2'])
     expect([...ranks.keys()]).toEqual(['q1'])
+  })
+})
+
+describe('pickStart', () => {
+  const s = (id: string, audio = true) => ({ audioFileId: audio ? id : '', entryId: undefined, id })
+
+  it('sin aleatorio empieza por la primera con audio', () => {
+    expect(pickStart([s('a', false), s('b'), s('c')], false)?.id).toBe('b')
+  })
+
+  it('con aleatorio elige entre las que tienen audio', () => {
+    const list = [s('a'), s('b', false), s('c')]
+    expect(pickStart(list, true, () => 0)?.id).toBe('a')
+    expect(pickStart(list, true, () => 0.99)?.id).toBe('c')
+  })
+
+  it('devuelve undefined si no hay nada reproducible', () => {
+    expect(pickStart([], true)).toBeUndefined()
+    expect(pickStart([s('a', false)], false)).toBeUndefined()
   })
 })

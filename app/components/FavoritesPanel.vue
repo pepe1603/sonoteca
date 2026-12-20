@@ -34,6 +34,7 @@ watch([removed, favorites.version], load)
 <template>
   <section aria-labelledby="favorites-title">
     <h2 id="favorites-title" class="px-4 text-lg font-semibold lg:px-8">Favoritos</h2>
+    <PlayButtons v-if="songs.length" class="px-4 py-2 lg:px-8" :songs="songs" />
     <p v-if="error" role="alert" class="msg err">
       {{ error }} <button type="button" class="btn" @click="load">Reintentar</button>
     </p>
