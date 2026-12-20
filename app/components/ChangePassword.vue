@@ -30,7 +30,7 @@ onMounted(() => dialog.value?.showModal())
 <template>
   <dialog ref="dialog" class="sheet" aria-labelledby="password-title" @close="emit('close')" @cancel="props.forced && $event.preventDefault()">
     <h2 id="password-title">{{ forced ? 'Elige una contraseña nueva' : 'Cambiar contraseña' }}</h2>
-    <p v-if="forced" class="px-4 text-sm text-fg-2">Estás usando la contraseña inicial. Cámbiala para continuar.</p>
+    <p v-if="forced" class="px-4 text-sm text-fg-2">Bienvenido a Sonoteca. Estás usando la contraseña inicial: cámbiala para continuar.</p>
     <form class="flex flex-col gap-3 px-4 py-3" @submit.prevent="submit">
       <label class="flex flex-col gap-1 text-sm text-fg-2">Contraseña actual
         <input v-model="current" class="input" type="password" autocomplete="current-password" required autofocus>

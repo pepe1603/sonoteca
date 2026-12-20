@@ -337,6 +337,7 @@ onMounted(async () => {
 
   <main v-if="blocked" class="flex min-h-dvh flex-col items-center justify-center gap-4 p-4 text-center">
     <img src="/favicon.svg" alt="" class="size-14">
+    <p class="text-2xl font-extrabold tracking-tight">Sonoteca</p>
     <h1 class="text-xl font-bold">La app está abierta en otra pestaña</h1>
     <p class="text-sm text-fg-2">Para que la música no suene dos veces, solo funciona en una a la vez.</p>
     <button type="button" class="btn btn-accent" autofocus @click="useHere">Usar aquí</button>
@@ -351,7 +352,7 @@ onMounted(async () => {
       <input id="pw" v-model="password" class="input" type="password" autocomplete="current-password" required autofocus>
       <p v-if="loginError" role="alert" class="err text-sm">{{ loginError }}</p>
       <button type="submit" class="btn btn-accent" :disabled="busy">Entrar</button>
-      <p class="mt-4 text-center text-xs text-fg-3">A personal music streaming platform, built for your own library.</p>
+      <p class="mt-4 text-center text-xs text-fg-3">Una plataforma personal de streaming musical, creada para gestionar, organizar y disfrutar tu propia biblioteca musical.</p>
     </form>
   </div>
 

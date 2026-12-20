@@ -2,9 +2,12 @@
 
 **Tu música. Tu espacio.**
 
-Plataforma self-hosted para gestionar, organizar y escuchar tu colección de música personal (FLAC, MP3, M4A), hecha con Nuxt 4, SQLite y Drizzle ORM. *(A self-hosted music streaming platform for managing, organizing and listening to your personal music collection.)* Se instala con Docker, con una contraseña inicial que se cambia en el primer acceso.
+Plataforma self-hosted para gestionar, organizar y escuchar tu colección de música personal (FLAC, MP3, M4A), hecha con Nuxt 4, SQLite y Drizzle ORM. Se instala con Docker, con una contraseña inicial que se cambia en el primer acceso.
 
 ![Vista de álbumes con una biblioteca de demostración](docs/screenshot.png)
+
+> [!WARNING]
+> **Cambia la contraseña inicial.** Por defecto es `cambiame`, y es pública (está en este README). Si despliegas Sonoteca en un servidor accesible desde internet, quien llegue primero puede entrar con ella. Define `APP_PASSWORD` en tu `.env` antes de arrancar y cámbiala en el primer acceso, que la app obliga a hacer.
 
 ## Por qué existe
 
