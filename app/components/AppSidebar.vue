@@ -19,7 +19,7 @@ const item = 'flex w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left te
 
 <template>
   <aside class="glass w-[250px] shrink-0 flex-col gap-3 border-r border-line bg-sidebar p-3">
-    <p class="px-3 pt-2 text-lg font-bold tracking-tight">Music Player</p>
+    <p class="flex items-center gap-2 px-3 pt-2 text-lg font-bold tracking-tight"><img src="/favicon.svg" alt="" class="size-6">Sonoteca</p>
     <div class="relative">
       <Search :size="15" :stroke-width="2" class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-3" aria-hidden="true" />
       <input v-model="q" data-search type="search" class="input !pl-8" :placeholder="hint || 'Buscar (Ctrl K)'" :aria-label="hint || 'Buscar'" aria-keyshortcuts="Control+K Meta+K" @focus="!hint && $emit('go', 'songs')">

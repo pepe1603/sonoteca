@@ -1,6 +1,8 @@
-# Music Player
+# Sonoteca
 
-Reproductor de música self-hosted para tu propia biblioteca local (FLAC, MP3, M4A), hecho con Nuxt 4, SQLite y Drizzle ORM.
+**Tu música. Tu espacio.**
+
+Plataforma self-hosted para gestionar, organizar y escuchar tu colección de música personal (FLAC, MP3, M4A), hecha con Nuxt 4, SQLite y Drizzle ORM. *(A self-hosted music streaming platform for managing, organizing and listening to your personal music collection.)* Se instala con Docker, con una contraseña inicial que se cambia en el primer acceso.
 
 ![Vista de álbumes con una biblioteca de demostración](docs/screenshot.png)
 
@@ -14,22 +16,21 @@ Lo que **no** es: no es multiusuario, no es un producto y no compite con Navidro
 
 Funciona hoy:
 
-- Lista de canciones con búsqueda (título, artista, álbum) y paginación.
-- Navegación por álbumes, artistas y géneros.
-- Reproducción con streaming HTTP Range y controles del sistema (Media Session).
-- Cola a partir de la lista que estás viendo, aleatorio y repetir (toda la lista o una canción).
-- Vista de cola «A continuación»: saltar a una canción, quitarla y «reproducir a continuación» desde cualquier fila.
-- Carátulas extraídas al escanear y subida manual.
-- Escuchadas recientemente: una canción entra tras 30 s escuchados o la mitad de su duración, lo que ocurra antes.
-- Guardado y restauración de la última canción, posición, volumen, aleatorio y repetir.
-- Login de un solo usuario (cookie de sesión firmada).
-- Scan de carpetas con deduplicación por checksum (desde la pestaña Biblioteca o por API).
-- Playlists: crear, renombrar, borrar, añadir canciones, reordenar y reproducir.
-- [Guía de despliegue](#despliegue) en Linux con systemd y nginx.
+- **Biblioteca:** canciones con búsqueda (título, artista, álbum) y paginación; navegación por álbumes, artistas y géneros; carátulas extraídas al escanear y subida manual.
+- **Escaneo:** carpetas desde la pestaña Biblioteca o por API, con deduplicación por checksum. Las copias idénticas de una canción se muestran una sola vez. Sin etiqueta de título se usa el nombre del archivo.
+- **Reproducción:** streaming HTTP Range, controles del sistema (Media Session), cola «A continuación», aleatorio y repetir. Se guardan y restauran la última canción, posición, volumen, aleatorio y repetir.
+- **Una sola pestaña:** si abres la app en otra pestaña del mismo navegador, esa queda bloqueada hasta que pulses «Usar aquí», para que la música no suene dos veces.
+- **Historial:** «Recientes» y «Más escuchadas». Una reproducción cuenta tras 30 s escuchados o la mitad de la canción, lo que ocurra antes.
+- **Playlists:** crear, renombrar, borrar, añadir, reordenar y reproducir.
+- **Eliminar canciones:** desde el menú ⋯ de cada fila, «Quitar de la biblioteca» (conserva los archivos y el escaneo los ignora; se recuperan desde Biblioteca) o «Eliminar del disco» (borra los archivos para siempre). Además, limpieza de archivos que ya no existen.
+- **Avisos:** los resultados de cada acción salen como notificaciones flotantes.
+- **Acceso:** un solo usuario. Contraseña inicial que obliga a cambiarla al entrar, y cambio posterior en Ajustes.
+- **Despliegue:** `docker compose`, o [sin Docker](#despliegue-sin-docker) con systemd y nginx.
 
 Falta:
 
-- Probar el despliegue en un VPS o servidor real.
+- Probar el despliegue en un VPS real y con HTTPS (el reverse proxy con certificado aún no está en el `docker-compose.yml`).
+- Guardar cuánto escuchaste cada canción: `play_history.completed_at` y `duration_played_ms` siguen vacíos.
 
 ## Docker
 
@@ -42,12 +43,15 @@ La app queda en http://localhost:3000.
 
 - **Primer acceso:** la contraseña inicial es `cambiame` (o la de `APP_PASSWORD`, si creas un `.env` a partir de `.env.example`). Al entrar te obliga a elegir una nueva; después se cambia en **Ajustes → Cambiar contraseña**, y `APP_PASSWORD` se ignora. **En un servidor público, entra nada más desplegar:** hasta entonces cualquiera que conozca la inicial puede quedarse con la app.
 - **Contraseña olvidada:** `docker compose exec app node .output/server/reset-password.mjs` vuelve a la inicial.
-- Después entra en **Biblioteca / Carpetas**, añade `/music` y se escanea.
+- Después entra en **Biblioteca / Carpetas**, añade `/music` y se escanea (el icono ⓘ explica cómo).
+
+Más detalles:
 
 - **Datos:** la base y las portadas están en el volumen `data`; la música, en `MUSIC_DIR` (por defecto `./music`). `docker compose down` los conserva; `down -v` borra el volumen.
 - **Actualizar:** `git pull && docker compose up -d --build`. Las migraciones corren solas al arrancar.
 - **«Eliminar del disco»:** el contenedor usa el usuario 1000; la carpeta de música debe ser suya (`sudo chown -R 1000:1000 music`).
-- **Sin HTTPS (temporal):** para entrar desde otra máquina pon `BIND=0.0.0.0` y `COOKIE_SECURE=false`. La contraseña viaja sin cifrar, y Docker publica el puerto aunque `ufw` lo bloquee.
+- **Sin HTTPS (temporal):** para entrar desde otra máquina pon `BIND=0.0.0.0` y `COOKIE_SECURE=false` en `.env`. La contraseña viaja sin cifrar, y Docker publica el puerto aunque `ufw` lo bloquee. Con HTTPS, quita `COOKIE_SECURE`.
+- **Subir música a un servidor:** copia los archivos a `MUSIC_DIR`, por ejemplo con `rsync -av ~/Música/ usuario@servidor:/ruta/music/`, y pulsa **Re-escanear**.
 
 ## Inicio rápido local
 
@@ -131,22 +135,27 @@ Todo `/api/**` exige sesión, salvo `POST /api/auth/login`.
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| POST | `/api/auth/login` | `{ password }`; fija la cookie de sesión |
+| POST | `/api/auth/login` | `{ password }`; fija la cookie de sesión y responde `{ authenticated, mustChange }` |
 | POST | `/api/auth/logout` | Cierra sesión |
-| GET | `/api/auth/me` | `{ authenticated: true }` o 401 |
+| GET | `/api/auth/me` | `{ authenticated, mustChange }` o 401 |
+| POST | `/api/auth/password` | `{ current, next }`; guarda la nueva contraseña (8-128 caracteres, distinta de la actual y de la inicial) y cierra las demás sesiones |
 | GET | `/api/health` | Estado de la API y conteos de la DB |
-| GET | `/api/songs` | Canciones con audio; query `q`, `limit` (1-500), `offset`, `audioFileId`, `albumId`, `artistId`, `genreId` |
+| GET | `/api/songs` | Canciones con audio (copias idénticas, una vez); query `q`, `limit` (1-500), `offset`, `audioFileId`, `albumId`, `artistId`, `genreId` |
 | GET | `/api/artists` | Artistas con `albumCount` y `songCount` |
 | GET | `/api/albums` | Álbumes con `artistName`, `songCount` y `hasArtwork` |
 | GET | `/api/albums/:id/artwork` | Portada del álbum (404 si no hay) |
 | PUT | `/api/albums/:id/artwork` | Reemplaza la portada con el cuerpo binario (jpeg/png/webp/gif, máx. 10 MB) |
 | GET | `/api/genres` | Géneros con canciones y su `songCount` |
-| GET | `/api/history` | Escuchadas recientemente, una vez por canción; query `limit` (1-100, defecto 50) |
+| GET | `/api/history` | Escuchadas, una vez por canción; query `limit` (1-100, defecto 50) y `sort` (`recent` o `plays`, esta añade `plays`) |
 | POST | `/api/history` | `{ songId, audioFileId }`; registra una reproducción |
 | GET | `/api/playback` | Estado guardado del reproductor o `null` |
 | POST | `/api/playback` | `{ songId, audioFileId, positionMs, volume, isPlaying, shuffle, repeatMode }` |
 | POST | `/api/scan` | `{ path, name? }`; escanea una carpeta dentro de `LIBRARY_ROOTS`; responde también `artwork` (portadas guardadas); 409 si ya hay un escaneo en curso |
 | GET | `/api/audio/:audioFileId/stream` | Audio con soporte Range |
+| GET | `/api/audio/:audioFileId` | `{ paths }` del archivo y sus copias idénticas |
+| DELETE | `/api/audio/:audioFileId` | `{ fromDisk }`; quita la canción (y sus copias idénticas) de la biblioteca o también del disco, solo dentro de `LIBRARY_ROOTS` |
+| GET | `/api/library/excluded` | `{ count }` de archivos quitados de la biblioteca que el escaneo ignora |
+| DELETE | `/api/library/excluded` | Vuelve a permitir esos archivos en el próximo escaneo |
 | GET | `/api/library/missing` | Vista previa de archivos que ya no existen (`missing`) y de los que no se pueden comprobar (`unknown`) |
 | DELETE | `/api/library/missing` | `{ audioFileIds }`; quita de la biblioteca los que siguen faltando; no toca el disco, no se puede deshacer (409 si hay un escaneo en curso) |
 | GET | `/api/folders` | Carpetas registradas y `roots` (`LIBRARY_ROOTS`) |
@@ -171,12 +180,14 @@ Qué protege:
 - Cookie de sesión firmada con HMAC-SHA256, `httpOnly`, `sameSite=lax`, validez de 30 días.
 - Middleware que exige sesión en todo `/api/**`.
 - Rate limit de login: 5 fallos por minuto por IP, luego 429.
-- La contraseña se compara con `timingSafeEqual` sobre hashes.
+- La contraseña se guarda con scrypt y sal en la base de datos, y se compara en tiempo constante. Mientras sea la inicial, el servidor rechaza todo salvo `/api/auth/*`. Cambiarla cierra las demás sesiones.
+- «Eliminar del disco» solo borra archivos cuyo `realpath` esté dentro de `LIBRARY_ROOTS`, y se niega si no puede comprobar que existen.
 - El scan resuelve la ruta con `realpath` y solo acepta directorios dentro de `LIBRARY_ROOTS`, lo que bloquea `..` y symlinks que salgan de la raíz.
 
 Límites:
 
-- Un solo usuario y una sola contraseña.
+- Un solo usuario y una sola contraseña. Con la inicial `cambiame` sin cambiar, quien llegue primero a un servidor público se queda con la app.
+- «Eliminar del disco» no pasa por la papelera y no comprueba que el contenido del archivo siga siendo el escaneado.
 - El rate limit usa la IP de la conexión. Detrás de un proxy, define `TRUST_PROXY=1` para usar `X-Forwarded-For`; el proxy debe sobrescribir esa cabecera. El contador vive en memoria.
 - La cookie es `secure` solo con `NODE_ENV=production`: fuera de localhost hace falta HTTPS.
 
@@ -184,15 +195,16 @@ Límites:
 
 - **Drizzle 0.45.2 + better-sqlite3**: `where((t) => t.col === val)` y `leftJoin(t, fn)` con `===` no filtran (devuelven la primera fila o un cross join silencioso). Se usa siempre `eq()` explícito.
 - **Búsqueda**: usa `lower()` de SQLite, que solo normaliza ASCII. Buscar "ñ" o acentos en mayúsculas no es insensible a mayúsculas.
-- **Paginación**: `limit`/`offset` cuentan filas canción+archivo, no canciones. Una canción con dos formatos ocupa dos posiciones.
+- **Paginación**: `limit`/`offset` cuentan filas canción+archivo, no canciones. Una canción con dos formatos (checksum distinto) ocupa dos posiciones; las copias idénticas cuentan una.
+- **Duplicados parecidos**: dos archivos con el mismo título y artista pero contenido distinto no se unen; cada uno es una canción.
 - `better-sqlite3` es un módulo nativo CJS y se declara externo en Nitro (`nuxt.config.ts`).
 - Los endpoints de `artists` y `albums` no tienen búsqueda ni paginación.
 - Si ya escaneaste, el scan salta por `path`: filas antiguas no se actualizan al cambiar el extractor de metadata.
 - Sin etiqueta `albumartist`, una recopilación con artistas distintos queda partida en varios álbumes. Los álbumes ya fusionados no se separan al reescanear.
 
-Roadmap corto: probar el despliegue en un servidor real.
+Roadmap corto: probar el despliegue con HTTPS en un servidor real.
 
-## Despliegue
+## Despliegue sin Docker
 
 Guía para un VPS o servidor casero Linux, sin Docker (para Docker, ver arriba): un proceso Node gestionado por systemd, detrás de nginx con HTTPS.
 
@@ -207,11 +219,11 @@ Guía para un VPS o servidor casero Linux, sin Docker (para Docker, ver arriba):
 ### 2. Instalar
 
 ```bash
-sudo useradd --system --create-home musicplayer
-sudo install -d -o musicplayer -g musicplayer /opt/music-player
-sudo -u musicplayer -H git clone <url-del-repo> /opt/music-player
-cd /opt/music-player
-sudo -u musicplayer -H cp .env.example .env
+sudo useradd --system --create-home sonoteca
+sudo install -d -o sonoteca -g sonoteca /opt/sonoteca
+sudo -u sonoteca -H git clone <url-del-repo> /opt/sonoteca
+cd /opt/sonoteca
+sudo -u sonoteca -H cp .env.example .env
 sudo chmod 600 .env
 sudoedit .env
 ```
@@ -219,20 +231,20 @@ sudoedit .env
 En `.env`:
 
 ```bash
-APP_PASSWORD=una-contraseña-larga
+APP_PASSWORD=una-contraseña-inicial
 SESSION_SECRET=pega-aquí-la-salida-de-openssl-rand-hex-32
 TRUST_PROXY=1
 LIBRARY_ROOTS=/srv/musica
 ARTWORK_DIR=.data/artwork
 ```
 
-El usuario `musicplayer` necesita permiso de lectura sobre las carpetas de `LIBRARY_ROOTS`.
+`APP_PASSWORD` es solo la contraseña inicial: al entrar por primera vez la app pide cambiarla. El usuario `sonoteca` necesita permiso de lectura sobre las carpetas de `LIBRARY_ROOTS` (y de escritura si quieres usar «Eliminar del disco»).
 
 ```bash
-sudo -u musicplayer -H npm ci
-sudo -u musicplayer -H mkdir -p .data/artwork
-sudo -u musicplayer -H npm run db:migrate
-sudo -u musicplayer -H npm run build
+sudo -u sonoteca -H npm ci
+sudo -u sonoteca -H mkdir -p .data/artwork
+sudo -u sonoteca -H npm run db:migrate
+sudo -u sonoteca -H npm run build
 ```
 
 - No instales con `NODE_ENV=production` ni con `--omit=dev`: `nuxt build` y `drizzle-kit` necesitan las dependencias de desarrollo.
@@ -245,19 +257,19 @@ sudo -u musicplayer -H npm run build
 
 ### 4. systemd
 
-`/etc/systemd/system/music-player.service`:
+`/etc/systemd/system/sonoteca.service`:
 
 ```ini
 [Unit]
-Description=Music Player
+Description=Sonoteca
 After=network.target
 
 [Service]
-User=musicplayer
-WorkingDirectory=/opt/music-player
+User=sonoteca
+WorkingDirectory=/opt/sonoteca
 Environment=HOST=127.0.0.1
 Environment=PORT=3000
-EnvironmentFile=/opt/music-player/.env
+EnvironmentFile=/opt/sonoteca/.env
 ExecStart=/usr/bin/node .output/server/index.mjs
 Restart=on-failure
 
@@ -267,15 +279,15 @@ WantedBy=multi-user.target
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now music-player
-journalctl -u music-player -f
+sudo systemctl enable --now sonoteca
+journalctl -u sonoteca -f
 ```
 
 Ajusta `ExecStart` si `command -v node` no es `/usr/bin/node`. `HOST=127.0.0.1` es necesario: por defecto el servidor escucha en todas las interfaces, y con `TRUST_PROXY=1` un cliente que entrara sin pasar por nginx podría falsear su IP y saltarse el límite de intentos de login.
 
 ### 5. nginx y HTTPS
 
-`/etc/nginx/sites-available/music-player` (en distros sin `sites-available`, usa `/etc/nginx/conf.d/music-player.conf` y omite el `ln`):
+`/etc/nginx/sites-available/sonoteca` (en distros sin `sites-available`, usa `/etc/nginx/conf.d/sonoteca.conf` y omite el `ln`):
 
 ```nginx
 server {
@@ -294,7 +306,7 @@ server {
 ```
 
 ```bash
-sudo ln -s /etc/nginx/sites-available/music-player /etc/nginx/sites-enabled/
+sudo ln -s /etc/nginx/sites-available/sonoteca /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d musica.example.com
 ```
@@ -309,25 +321,25 @@ sudo certbot --nginx -d musica.example.com
 Hay que guardar la base, las portadas y `.env`. Con el servicio parado, para que la copia de SQLite sea consistente:
 
 ```bash
-sudo systemctl stop music-player
-sudo sh -c 'umask 077; tar -C /opt/music-player -czf /root/music-player-$(date +%F-%H%M).tar.gz music-player.db .data/artwork .env'
-sudo systemctl start music-player
+sudo systemctl stop sonoteca
+sudo sh -c 'umask 077; tar -C /opt/sonoteca -czf /root/sonoteca-$(date +%F-%H%M).tar.gz music-player.db .data/artwork .env'
+sudo systemctl start sonoteca
 ```
 
-Si `ARTWORK_DIR` apunta fuera del proyecto, copia esa carpeta. Para restaurar, para el servicio, extrae el archivo con `tar -C /opt/music-player -xzf ...` y arranca de nuevo. La música no va incluida, y la base guarda rutas absolutas: en otra máquina tiene que estar en las mismas rutas.
+Si `ARTWORK_DIR` apunta fuera del proyecto, copia esa carpeta. Para restaurar, para el servicio, extrae el archivo con `tar -C /opt/sonoteca -xzf ...` y arranca de nuevo. La música no va incluida, y la base guarda rutas absolutas: en otra máquina tiene que estar en las mismas rutas.
 
 ### 7. Actualizar
 
 Haz antes la copia de seguridad.
 
 ```bash
-cd /opt/music-player
-sudo systemctl stop music-player
-sudo -u musicplayer -H git pull
-sudo -u musicplayer -H npm ci
-sudo -u musicplayer -H npm run db:migrate
-sudo -u musicplayer -H npm run build
-sudo systemctl start music-player
+cd /opt/sonoteca
+sudo systemctl stop sonoteca
+sudo -u sonoteca -H git pull
+sudo -u sonoteca -H npm ci
+sudo -u sonoteca -H npm run db:migrate
+sudo -u sonoteca -H npm run build
+sudo systemctl start sonoteca
 ```
 
 ## Desarrollo
@@ -352,3 +364,4 @@ tests/        Vitest: API (auth, scan, songs, stream, playlists, historial…) y
 - Cambios de schema: `npm run db:generate` y luego `npm run db:migrate`.
 - TypeScript estricto, imports relativos en `server/`, IDs con `nanoid()`, `eq()` explícito en Drizzle.
 - Commits con conventional commits (`feat:`, `fix:`, `docs:`).
+- Las pruebas de borrado de archivos usan carpetas temporales, nunca una biblioteca real.

@@ -303,7 +303,7 @@ function useHere() {
 
 onMounted(async () => {
   initTheme()
-  tabs = joinTabs('music-player', () => {
+  tabs = joinTabs('sonoteca', () => {
     player.save()
     player.reset()
     blocked.value = true
@@ -318,7 +318,7 @@ onMounted(async () => {
   <ChangePassword v-if="authed && (mustChange || changingPassword)" :forced="mustChange" @close="changingPassword = false" />
 
   <main v-if="blocked" class="flex min-h-dvh flex-col items-center justify-center gap-4 p-4 text-center">
-    <Music :size="44" :stroke-width="1.75" class="text-accent" aria-hidden="true" />
+    <img src="/favicon.svg" alt="" class="size-14">
     <h1 class="text-xl font-bold">La app está abierta en otra pestaña</h1>
     <p class="text-sm text-fg-2">Para que la música no suene dos veces, solo funciona en una a la vez.</p>
     <button type="button" class="btn btn-accent" autofocus @click="useHere">Usar aquí</button>
@@ -326,12 +326,14 @@ onMounted(async () => {
 
   <div v-else-if="authed === false" class="flex min-h-dvh items-center justify-center p-4">
     <form class="flex w-full max-w-xs flex-col gap-3" @submit.prevent="submit">
-      <Music :size="44" :stroke-width="1.75" class="self-center text-accent" aria-hidden="true" />
-      <h1 class="mb-2 text-center text-2xl font-bold">Music Player</h1>
+      <img src="/favicon.svg" alt="" class="size-16 self-center">
+      <h1 class="text-center text-3xl font-extrabold tracking-tight">Sonoteca</h1>
+      <p class="mb-4 text-center text-sm font-semibold text-fg-2">Tu música. Tu espacio.</p>
       <label for="pw" class="text-sm text-fg-2">Contraseña</label>
       <input id="pw" v-model="password" class="input" type="password" autocomplete="current-password" required autofocus>
       <p v-if="loginError" role="alert" class="err text-sm">{{ loginError }}</p>
       <button type="submit" class="btn btn-accent" :disabled="busy">Entrar</button>
+      <p class="mt-4 text-center text-xs text-fg-3">A personal music streaming platform, built for your own library.</p>
     </form>
   </div>
 

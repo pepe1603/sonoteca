@@ -1,5 +1,5 @@
 {
-  "name": "music-player",
+  "name": "sonoteca",
   "type": "module",
   "private": true,
   "scripts": {
