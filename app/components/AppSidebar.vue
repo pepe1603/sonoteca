@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { Clock, House, Disc3, FolderOpen, ListMusic, MicVocal, Music, Plus, Search, Tags } from 'lucide-vue-next'
+import { Clock, Star, House, Disc3, FolderOpen, ListMusic, MicVocal, Music, Plus, Search, Tags } from 'lucide-vue-next'
 
 defineProps<{ tab: string, playlistId: string | null, hint: string }>()
-defineEmits<{ go: [tab: 'home' | 'recent' | 'songs' | 'albums' | 'artists' | 'genres' | 'library'], open: [playlistId: string | null], create: [] }>()
+defineEmits<{ go: [tab: 'home' | 'recent' | 'favorites' | 'songs' | 'albums' | 'artists' | 'genres' | 'library'], open: [playlistId: string | null], create: [] }>()
 const q = defineModel<string>('q', { required: true })
 
 const { playlists } = usePlaylists()
 const NAV = [
   { id: 'home', label: 'Inicio', icon: House },
   { id: 'recent', label: 'Recientes', icon: Clock },
+  { id: 'favorites', label: 'Favoritos', icon: Star },
   { id: 'songs', label: 'Canciones', icon: Music },
   { id: 'albums', label: 'Álbumes', icon: Disc3 },
   { id: 'artists', label: 'Artistas', icon: MicVocal },

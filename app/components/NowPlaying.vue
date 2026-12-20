@@ -18,10 +18,13 @@ onMounted(() => dialog.value?.showModal())
         <button type="submit" class="icon-btn" aria-label="Cerrar reproductor"><ChevronDown :size="28" :stroke-width="1.75" /></button>
       </form>
       <Cover class="mx-auto !w-[min(100%,45dvh,max(8rem,100dvh_-_23rem))] shadow-2xl [@media(min-height:700px)]:!w-[min(100%,45dvh,100dvh_-_28rem)]" :id="art?.id ?? currentSong?.id ?? ''" :title="currentSong?.title ?? ''" :has-artwork="art?.hasArtwork ?? false" :version="art?.updatedAt" />
-      <div class="min-w-0">
+      <div class="flex items-center gap-2">
+      <div class="min-w-0 flex-1">
         <p class="truncate text-xl font-semibold">{{ currentSong?.title ?? 'Nada en reproducción' }}</p>
         <p v-if="playError" role="alert" class="err truncate text-lg">No se pudo reproducir</p>
         <p v-else class="truncate text-lg text-fg-2">{{ currentSong?.artistName }}</p>
+      </div>
+      <FavoriteButton :song="currentSong" class="!size-11" />
       </div>
       <Scrubber />
       <PlayerControls large />

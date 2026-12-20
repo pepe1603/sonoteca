@@ -16,6 +16,7 @@ Lo que **no** es: no es multiusuario, no es un producto y no compite con Navidro
 
 Funciona hoy:
 
+- **Favoritos:** estrella en el reproductor, en la pantalla completa y en el menú ⋯ de cada canción; la lista «Favoritos» muestra primero la última marcada.
 - **Inicio:** pantalla de entrada con saludo, resumen de la biblioteca, «Continuar escuchando», lo escuchado recientemente y las más escuchadas. Con la biblioteca vacía invita a añadir una carpeta.
 - **Biblioteca:** canciones con búsqueda (título, artista, álbum) y paginación; navegación por álbumes, artistas y géneros; carátulas extraídas al escanear y subida manual.
 - **Escaneo:** carpetas desde la pestaña Biblioteca o por API, con deduplicación por checksum. Las copias idénticas de una canción se muestran una sola vez. Sin etiqueta de título se usa el nombre del archivo.
@@ -147,6 +148,9 @@ Todo `/api/**` exige sesión, salvo `POST /api/auth/login`.
 | GET | `/api/albums/:id/artwork` | Portada del álbum (404 si no hay) |
 | PUT | `/api/albums/:id/artwork` | Reemplaza la portada con el cuerpo binario (jpeg/png/webp/gif, máx. 10 MB) |
 | GET | `/api/genres` | Géneros con canciones y su `songCount` |
+| GET | `/api/favorites` | Canciones favoritas, la última marcada primero |
+| PUT | `/api/favorites/:songId` | Marca como favorita (idempotente; 404 si la canción no existe) |
+| DELETE | `/api/favorites/:songId` | Quita de favoritos (idempotente) |
 | GET | `/api/history` | Escuchadas, una vez por canción; query `limit` (1-100, defecto 50) y `sort` (`recent` o `plays`, esta añade `plays`) |
 | POST | `/api/history` | `{ songId, audioFileId }`; registra una reproducción |
 | GET | `/api/playback` | Estado guardado del reproductor o `null` |

@@ -23,6 +23,7 @@ const art = computed(() => currentSong.value ? artFor(currentSong.value) : undef
         </div>
       </div>
       <div class="flex items-center justify-end gap-1">
+        <FavoriteButton :song="currentSong" />
         <VolumeControl class="w-32" />
         <button type="button" class="icon-btn" aria-label="Cola" aria-haspopup="dialog" @click="$emit('queue')"><ListMusic :size="18" :stroke-width="1.75" /></button>
         <button type="button" class="icon-btn" aria-label="Ampliar reproductor" aria-haspopup="dialog" :disabled="!currentSong" @click="$emit('expand')"><Maximize2 :size="16" :stroke-width="2" /></button>

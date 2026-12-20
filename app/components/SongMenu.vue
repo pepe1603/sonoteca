@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ListPlus, Plus, Trash2 } from 'lucide-vue-next'
+import { Star, ListPlus, Plus, Trash2 } from 'lucide-vue-next'
 import type { PlayerSong } from '../composables/usePlayer'
 
 const props = defineProps<{ song: PlayerSong }>()
@@ -7,12 +7,18 @@ const emit = defineEmits<{ add: [song: PlayerSong], delete: [song: PlayerSong], 
 
 const player = usePlayer()
 const toast = useToast()
+const favorites = useFavorites()
 const dialog = ref<HTMLDialogElement | null>(null)
 
 function playNext() {
   player.playNext(props.song)
   toast.success(`«${props.song.title}» sonará a continuación.`)
   dialog.value?.close()
+}
+
+function favorite() {
+  dialog.value?.close()
+  favorites.toggle(props.song)
 }
 
 function add() {
@@ -35,6 +41,11 @@ onMounted(() => dialog.value?.showModal())
       <li>
         <button type="button" class="row !py-3" :disabled="!song.audioFileId" @click="playNext">
           <ListPlus :size="18" :stroke-width="1.75" class="shrink-0 text-accent" aria-hidden="true" /> Reproducir a continuación
+        </button>
+      </li>
+      <li>
+        <button type="button" class="row !py-3" @click="favorite">
+          <Star :size="18" :stroke-width="1.75" class="shrink-0 text-accent" :fill="favorites.has(song.id) ? 'currentColor' : 'none'" aria-hidden="true" /> {{ favorites.has(song.id) ? 'Quitar de Favoritos' : 'Añadir a Favoritos' }}
         </button>
       </li>
       <li>

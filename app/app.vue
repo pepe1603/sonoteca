@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Disc3, FolderOpen, Grid2x2, House, ImagePlus, KeyRound, List, ListMusic, LogOut, MicVocal, Moon, Music, Search, Settings, Sun, Tags } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Disc3, FolderOpen, Grid2x2, Star, House, ImagePlus, KeyRound, List, ListMusic, LogOut, MicVocal, Moon, Music, Search, Settings, Sun, Tags } from 'lucide-vue-next'
 import type { PlayerSong } from './composables/usePlayer'
 import { formatDuration } from './utils/format'
 import { filterAlbums, filterArtists } from './utils/library'
@@ -37,6 +37,7 @@ const TABS = [
   { id: 'artists', label: 'Artistas', hint: 'Buscar artistas…' },
   { id: 'genres', label: 'Géneros', hint: '' },
   { id: 'recent', label: 'Recientes', hint: '' },
+  { id: 'favorites', label: 'Favoritos', hint: '' },
   { id: 'playlists', label: 'Playlists', hint: '' },
   { id: 'library', label: 'Biblioteca', hint: '' },
 ] as const
@@ -48,6 +49,7 @@ const genre = ref<GenreItem | null>(null)
 const adding = ref<PlayerSong | null>(null)
 const deleting = ref<PlayerSong | null>(null)
 const { menuSong, removed } = useSongMenu()
+const favorites = useFavorites()
 const queueOpen = ref(false)
 const expanded = ref(false)
 const playlistId = ref<string | null>(null)
@@ -128,9 +130,10 @@ watch(tab, (t) => {
 })
 
 const title = computed(() => TABS.find(t => t.id === tab.value)!.label)
-const inLibrary = computed(() => ['library', 'playlists', 'artists', 'genres'].includes(tab.value))
+const inLibrary = computed(() => ['library', 'playlists', 'favorites', 'artists', 'genres'].includes(tab.value))
 const SECTIONS = [
   { id: 'playlists', label: 'Playlists', icon: ListMusic },
+  { id: 'favorites', label: 'Favoritos', icon: Star },
   { id: 'artists', label: 'Artistas', icon: MicVocal },
   { id: 'genres', label: 'Géneros', icon: Tags },
   { id: 'library', label: 'Carpetas', icon: FolderOpen },
@@ -267,6 +270,7 @@ async function logout() {
 watch(ready, (ok) => {
   if (ok) {
     player.init()
+    favorites.load()
     load(true)
     albums.load()
     loadPlaylists().catch(auth.expire)
@@ -274,6 +278,7 @@ watch(ready, (ok) => {
     req++
     toast.clear()
     player.reset()
+    favorites.clear()
     songs.value = []
     q.value = ''
     tab.value = 'home'
@@ -449,6 +454,7 @@ onMounted(async () => {
           </template>
 
           <RecentPanel v-else-if="tab === 'recent'" />
+          <FavoritesPanel v-else-if="tab === 'favorites'" />
           <template v-else-if="tab === 'library'">
             <nav v-if="libraryMenu" aria-label="Biblioteca" class="lg:hidden">
               <ul class="list">
