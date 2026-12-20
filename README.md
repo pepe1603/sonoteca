@@ -16,6 +16,7 @@ Lo que **no** es: no es multiusuario, no es un producto y no compite con Navidro
 
 Funciona hoy:
 
+- **Inicio:** pantalla de entrada con saludo, resumen de la biblioteca, «Continuar escuchando», lo escuchado recientemente y las más escuchadas. Con la biblioteca vacía invita a añadir una carpeta.
 - **Biblioteca:** canciones con búsqueda (título, artista, álbum) y paginación; navegación por álbumes, artistas y géneros; carátulas extraídas al escanear y subida manual.
 - **Escaneo:** carpetas desde la pestaña Biblioteca o por API, con deduplicación por checksum. Las copias idénticas de una canción se muestran una sola vez. Sin etiqueta de título se usa el nombre del archivo.
 - **Reproducción:** streaming HTTP Range, controles del sistema (Media Session), cola «A continuación», aleatorio y repetir. Se guardan y restauran la última canción, posición, volumen, aleatorio y repetir.

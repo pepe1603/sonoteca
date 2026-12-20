@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, Clock, Disc3, FolderOpen, Grid2x2, ImagePlus, KeyRound, List, ListMusic, LogOut, MicVocal, Moon, Music, Search, Settings, Sun, Tags } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Disc3, FolderOpen, Grid2x2, House, ImagePlus, KeyRound, List, ListMusic, LogOut, MicVocal, Moon, Music, Search, Settings, Sun, Tags } from 'lucide-vue-next'
 import type { PlayerSong } from './composables/usePlayer'
 import { formatDuration } from './utils/format'
 import { filterAlbums, filterArtists } from './utils/library'
@@ -31,6 +31,7 @@ let req = 0
 let loadedQ = ''
 
 const TABS = [
+  { id: 'home', label: 'Inicio', hint: '' },
   { id: 'songs', label: 'Canciones', hint: 'Buscar canciones…' },
   { id: 'albums', label: 'Álbumes', hint: 'Buscar álbumes o artistas…' },
   { id: 'artists', label: 'Artistas', hint: 'Buscar artistas…' },
@@ -40,7 +41,7 @@ const TABS = [
   { id: 'library', label: 'Biblioteca', hint: '' },
 ] as const
 type Tab = typeof TABS[number]['id']
-const tab = ref<Tab>('songs')
+const tab = ref<Tab>('home')
 const album = ref<AlbumItem | null>(null)
 const artist = ref<ArtistItem | null>(null)
 const genre = ref<GenreItem | null>(null)
@@ -137,7 +138,7 @@ const SECTIONS = [
 const libraryMenu = ref(false)
 const searching = ref(false)
 const BOTTOM = [
-  { id: 'recent', label: 'Recientes', icon: Clock },
+  { id: 'home', label: 'Inicio', icon: House },
   { id: 'songs', label: 'Canciones', icon: Music },
   { id: 'albums', label: 'Álbumes', icon: Disc3 },
   { id: 'search', label: 'Buscar', icon: Search },
@@ -275,7 +276,7 @@ watch(ready, (ok) => {
     player.reset()
     songs.value = []
     q.value = ''
-    tab.value = 'songs'
+    tab.value = 'home'
     adding.value = null
     deleting.value = null
     changingPassword.value = false
@@ -375,7 +376,8 @@ onMounted(async () => {
         </header>
 
         <div class="mx-auto max-w-6xl py-3">
-          <template v-if="tab === 'songs'">
+          <HomePanel v-if="tab === 'home'" @go="goTab" />
+          <template v-else-if="tab === 'songs'">
             <p v-if="error" role="alert" class="msg err">
               {{ error }} <button type="button" class="btn" @click="load(true)">Reintentar</button>
             </p>
