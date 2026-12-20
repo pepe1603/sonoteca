@@ -354,5 +354,5 @@ export function usePlayer() {
     history.value = history.value.filter(k => !keys.has(k))
   }
 
-  return { forget, currentSong, isPlaying, playError, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, playPlaylist, syncPlaylist, upNext, jump: go, playNext, removeFromQueue, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
+  return { save, forget, currentSong, isPlaying, playError, positionMs, durationMs, volume, shuffle, repeatMode, init, reset, setQueue, play, playPlaylist, syncPlaylist, upNext, jump: go, playNext, removeFromQueue, next: () => advance(false), prev, toggleShuffle, cycleRepeat, toggle, seek, setVolume }
 }

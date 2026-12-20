@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Clock, Disc3, FolderOpen, Grid2x2, ImagePlus
 import type { PlayerSong } from './composables/usePlayer'
 import { formatDuration } from './utils/format'
 import { filterAlbums, filterArtists } from './utils/library'
+import { joinTabs } from './utils/tabs'
 import type { AlbumItem } from './components/AlbumGrid.vue'
 import type { ArtistItem } from './components/ArtistList.vue'
 
@@ -289,16 +290,37 @@ watch(authed, (ok) => {
     loading.value = false
   }
 })
-onMounted(() => {
+const blocked = ref(false)
+let tabs: ReturnType<typeof joinTabs>
+
+function useHere() {
+  tabs.take()
+  setTimeout(() => location.reload(), 200)
+}
+
+onMounted(async () => {
   initTheme()
-  auth.check()
+  tabs = joinTabs('music-player', () => {
+    player.save()
+    player.reset()
+    blocked.value = true
+  })
+  if (await tabs.ready) auth.check()
+  else blocked.value = true
 })
 </script>
 
 <template>
   <Toasts />
 
-  <div v-if="authed === false" class="flex min-h-dvh items-center justify-center p-4">
+  <main v-if="blocked" class="flex min-h-dvh flex-col items-center justify-center gap-4 p-4 text-center">
+    <Music :size="44" :stroke-width="1.75" class="text-accent" aria-hidden="true" />
+    <h1 class="text-xl font-bold">La app está abierta en otra pestaña</h1>
+    <p class="text-sm text-fg-2">Para que la música no suene dos veces, solo funciona en una a la vez.</p>
+    <button type="button" class="btn btn-accent" autofocus @click="useHere">Usar aquí</button>
+  </main>
+
+  <div v-else-if="authed === false" class="flex min-h-dvh items-center justify-center p-4">
     <form class="flex w-full max-w-xs flex-col gap-3" @submit.prevent="submit">
       <Music :size="44" :stroke-width="1.75" class="self-center text-accent" aria-hidden="true" />
       <h1 class="mb-2 text-center text-2xl font-bold">Music Player</h1>
