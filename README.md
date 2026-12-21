@@ -38,7 +38,6 @@ Funciona hoy:
 Falta:
 
 - Probar el despliegue en un VPS real y con HTTPS (el reverse proxy con certificado aún no está en el `docker-compose.yml`).
-- Mostrar en la interfaz el tiempo escuchado, y podar el historial, que crece sin límite.
 
 ## Docker
 
