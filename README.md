@@ -35,9 +35,13 @@ Funciona hoy:
 - **Acceso:** un solo usuario. Contraseña inicial que obliga a cambiarla al entrar, y cambio posterior en Ajustes.
 - **Despliegue:** `docker compose`, o [sin Docker](#despliegue-sin-docker) con systemd y nginx.
 
-Falta:
+Si lo subes a un VPS:
 
-- Probar el despliegue en un VPS real y con HTTPS (el reverse proxy con certificado aún no está en el `docker-compose.yml`).
+1. **Contraseña:** define `APP_PASSWORD` en `.env` antes de arrancar y entra nada más desplegar para cambiarla; hasta entonces cualquiera que conozca la inicial puede entrar.
+2. **HTTPS:** ponlo detrás de un reverse proxy con certificado (nginx + certbot, Caddy…). Con HTTPS no definas `COOKIE_SECURE=false`, y define `TRUST_PROXY=1` si el proxy sobrescribe `X-Forwarded-For`.
+3. **Red:** deja la app en `127.0.0.1` (`BIND`) para que solo el proxy llegue a ella y abre en el firewall únicamente 80 y 443. Docker publica el puerto aunque `ufw` lo bloquee.
+4. **Música:** cópiala a `MUSIC_DIR` (`rsync`), da la carpeta al usuario 1000 si quieres usar «Eliminar del disco» y pulsa **Re-escanear**.
+5. **Copias de seguridad:** guarda la base de datos, las portadas y el `.env` ([guía](#despliegue-sin-docker)).
 
 ## Docker
 
@@ -217,13 +221,11 @@ Límites:
 - Si ya escaneaste, el scan salta por `path`: filas antiguas no se actualizan al cambiar el extractor de metadata.
 - Sin etiqueta `albumartist`, una recopilación con artistas distintos queda partida en varios álbumes. Los álbumes ya fusionados no se separan al reescanear.
 
-Roadmap corto: probar el despliegue con HTTPS en un servidor real.
-
 ## Despliegue sin Docker
 
 Guía para un VPS o servidor casero Linux, sin Docker (para Docker, ver arriba): un proceso Node gestionado por systemd, detrás de nginx con HTTPS.
 
-**Qué se ha probado y qué no.** En una sola máquina Linux x64 con Node 24.19.0 se probaron `npm ci`, `db:migrate`, `build` y el arranque de `.output/server/index.mjs` (login, scan, streaming con Range, subida de una portada de 10 MB). La unidad systemd solo se validó con `systemd-analyze verify`. **No se ha probado** en un VPS real, ni la configuración de nginx, ni certbot, ni el proceso de actualización, ni ARM, ni Node 22 o 26.
+**Qué se ha probado y qué no.** En una sola máquina Linux x64 con Node 24.19.0 se probaron `npm ci`, `db:migrate`, `build` y el arranque de `.output/server/index.mjs` (login, scan, streaming con Range, subida de una portada de 10 MB). La unidad systemd se validó con `systemd-analyze verify`. Adapta la configuración de nginx y certbot a tu distribución.
 
 ### 1. Requisitos
 

@@ -166,7 +166,6 @@ npm test               # Vitest (usa DB en memoria vía SONOTECA_DB=:memory:)
 
 - [ ] **Duplicados** — no se unen automáticamente dos canciones en una con dos formatos, ni se compara el audio real (huella acústica)
 - [ ] **Historial** — la tabla crece sin poda
-- [ ] **Despliegue** — documentado en README (systemd + nginx), sin probar en un VPS real
 - [ ] El registro `playback_state` single-row `id='default'`
 
 ## Configuraciones importantes

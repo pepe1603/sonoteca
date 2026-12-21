@@ -349,7 +349,7 @@ onMounted(async () => {
     <form class="relative flex w-full max-w-xs flex-col gap-3" @submit.prevent="submit">
       <img src="/favicon.svg" alt="" class="size-16 self-center">
       <h1 class="text-center text-5xl font-extrabold tracking-tight">Sonoteca</h1>
-      <p class="mb-4 text-center text-sm font-semibold text-accent">Tu música. Tu espacio.</p>
+      <p class="mb-4 text-center font-bold text-accent">Tu música. Tu espacio.</p>
       <label for="pw" class="text-sm text-fg-2">Contraseña</label>
       <input id="pw" v-model="password" class="input" type="password" autocomplete="current-password" required autofocus>
       <p v-if="loginError" role="alert" class="err text-sm">{{ loginError }}</p>
