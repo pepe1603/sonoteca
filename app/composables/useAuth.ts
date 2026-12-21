@@ -1,5 +1,6 @@
 const authed = ref<boolean | null>(null)
 const mustChange = ref(false)
+const demo = ref(false)
 
 const MESSAGES: Record<number, string> = {
   401: 'Contraseña incorrecta',
@@ -19,7 +20,9 @@ function statusOf(e: any): number | undefined {
 export function useAuth() {
   async function check() {
     try {
-      mustChange.value = !!(await $fetch<{ mustChange?: boolean }>('/api/auth/me')).mustChange
+      const me = await $fetch<{ mustChange?: boolean, demo?: boolean }>('/api/auth/me')
+      mustChange.value = !!me.mustChange
+      demo.value = !!me.demo
       authed.value = true
     } catch (e) {
       if (statusOf(e) === 401 || authed.value === null) authed.value = false
@@ -59,5 +62,5 @@ export function useAuth() {
     if (statusOf(e) === 401) authed.value = false
   }
 
-  return { authed, mustChange, check, login, logout, changePassword, expire }
+  return { authed, mustChange, demo, check, login, logout, changePassword, expire }
 }

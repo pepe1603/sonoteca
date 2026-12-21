@@ -203,3 +203,23 @@ describe('cambio de contrasena', () => {
     expect((await changePassword({ current: 'secret-pw', next: 'unaclavelarga' }, cookie)).status).toBe(429)
   })
 })
+
+describe('DEMO_MODE', () => {
+  const write = (method: string, path: string) => handle(new Request(`http://x${path}`, { method }))
+  beforeEach(() => { vi.stubEnv('DEMO_MODE', '1') })
+  afterEach(() => { vi.unstubAllEnvs() })
+
+  it('lets anonymous visitors read and reports demo', async () => {
+    expect((await get('/api/songs')).status).toBe(200)
+    expect(await (await get('/api/auth/me')).json()).toMatchObject({ authenticated: true, mustChange: false, demo: true })
+  })
+
+  it('rejects writes except playback and history', async () => {
+    for (const [m, p] of [['DELETE', '/api/audio/1'], ['POST', '/api/scan'], ['POST', '/api/auth/password'], ['POST', '/api/auth/login'], ['PATCH', '/api/songs/1']] as const) {
+      expect((await write(m, p)).status, `${m} ${p}`).toBe(403)
+    }
+    for (const [m, p] of [['POST', '/api/playback'], ['POST', '/api/history'], ['PATCH', '/api/history/3']] as const) {
+      expect((await write(m, p)).status, `${m} ${p}`).not.toBe(403)
+    }
+  })
+})

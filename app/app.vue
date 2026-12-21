@@ -13,7 +13,7 @@ const PAGE = 100
 const player = usePlayer()
 const auth = useAuth()
 const toast = useToast()
-const { authed, mustChange } = auth
+const { authed, mustChange, demo } = auth
 const ready = computed(() => authed.value === true && !mustChange.value)
 const changingPassword = ref(false)
 const { currentSong } = player
@@ -382,10 +382,10 @@ onMounted(async () => {
               <button type="button" class="row text-sm" popovertarget="settings" popovertargetaction="hide" @click="toggleTheme">
                 <component :is="theme === 'dark' ? Sun : Moon" :size="18" :stroke-width="1.75" aria-hidden="true" /> {{ theme === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro' }}
               </button>
-              <button type="button" class="row text-sm" popovertarget="settings" popovertargetaction="hide" @click="changingPassword = true">
+              <button v-if="!demo" type="button" class="row text-sm" popovertarget="settings" popovertargetaction="hide" @click="changingPassword = true">
                 <KeyRound :size="18" :stroke-width="1.75" aria-hidden="true" /> Cambiar contraseña
               </button>
-              <button type="button" class="row text-sm" popovertarget="settings" popovertargetaction="hide" @click="confirmLogout = true">
+              <button v-if="!demo" type="button" class="row text-sm" popovertarget="settings" popovertargetaction="hide" @click="confirmLogout = true">
                 <LogOut :size="18" :stroke-width="1.75" aria-hidden="true" /> Cerrar sesión
               </button>
             </div>
@@ -394,6 +394,7 @@ onMounted(async () => {
             <input v-model="q" data-search type="search" class="input" :placeholder="hint" :aria-label="hint">
           </div>
         </header>
+        <p v-if="demo" class="bg-accent/10 px-4 py-1.5 text-center text-xs text-fg-2">Demo de solo lectura: puedes escuchar y explorar, pero no modificar la biblioteca.</p>
 
         <div class="mx-auto max-w-6xl py-3">
           <HomePanel v-if="tab === 'home'" @go="goTab" />
