@@ -343,11 +343,13 @@ onMounted(async () => {
     <button type="button" class="btn btn-accent" autofocus @click="useHere">Usar aquí</button>
   </main>
 
-  <div v-else-if="authed === false" class="flex min-h-dvh items-center justify-center p-4">
-    <form class="flex w-full max-w-xs flex-col gap-3" @submit.prevent="submit">
+  <div v-else-if="authed === false" class="relative flex min-h-dvh items-center justify-center overflow-hidden p-4">
+    <div class="pointer-events-none absolute -left-40 -top-40 size-[34rem] rounded-full bg-[rgb(250_36_60/.3)] blur-[110px]" aria-hidden="true" />
+    <div class="pointer-events-none absolute -bottom-40 -right-32 size-[30rem] rounded-full bg-[rgb(120_70_255/.22)] blur-[110px]" aria-hidden="true" />
+    <form class="relative flex w-full max-w-xs flex-col gap-3" @submit.prevent="submit">
       <img src="/favicon.svg" alt="" class="size-16 self-center">
-      <h1 class="text-center text-3xl font-extrabold tracking-tight">Sonoteca</h1>
-      <p class="mb-4 text-center text-sm font-semibold text-fg-2">Tu música. Tu espacio.</p>
+      <h1 class="text-center text-5xl font-extrabold tracking-tight">Sonoteca</h1>
+      <p class="mb-4 text-center text-sm font-semibold text-accent">Tu música. Tu espacio.</p>
       <label for="pw" class="text-sm text-fg-2">Contraseña</label>
       <input id="pw" v-model="password" class="input" type="password" autocomplete="current-password" required autofocus>
       <p v-if="loginError" role="alert" class="err text-sm">{{ loginError }}</p>
