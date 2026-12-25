@@ -11,7 +11,9 @@ Plataforma self-hosted para gestionar, organizar y escuchar tu colección de mú
 
 ## Demo
 
-La instancia de demostración es de **solo lectura y no pide contraseña**: entras directamente, puedes explorar la biblioteca y escuchar, pero no modificar nada (añadir carpetas, editar, borrar, cambiar la contraseña). Para montar una igual, arranca con `DEMO_MODE=1`.
+Contraseña de la demostración: **`sonoteca-demo`**.
+
+La instancia de demostración es de **solo lectura**: puedes explorar la biblioteca y escuchar, pero no modificar nada (añadir carpetas, editar, borrar, cambiar la contraseña). Para montar una igual, arranca con `DEMO_MODE=1`.
 
 ## Por qué existe
 
