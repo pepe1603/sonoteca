@@ -9,6 +9,10 @@ Plataforma self-hosted para gestionar, organizar y escuchar tu colección de mú
 > [!WARNING]
 > **Cambia la contraseña inicial.** Por defecto es `cambiame`, y es pública (está en este README). Si despliegas Sonoteca en un servidor accesible desde internet, quien llegue primero puede entrar con ella. Define `APP_PASSWORD` en tu `.env` antes de arrancar y cámbiala en el primer acceso, que la app obliga a hacer.
 
+## Demo
+
+La instancia de demostración es de **solo lectura y no pide contraseña**: entras directamente, puedes explorar la biblioteca y escuchar, pero no modificar nada (añadir carpetas, editar, borrar, cambiar la contraseña). Para montar una igual, arranca con `DEMO_MODE=1`.
+
 ## Por qué existe
 
 Quería una app propia para escuchar mi biblioteca de música sin servicios de terceros ni cuentas externas: un solo proceso Node, un archivo SQLite y mis archivos en disco. También es un ejercicio de diseño de backend: separación de dominio, API sobre Nitro y streaming HTTP con Range hecho a mano.
@@ -85,6 +89,7 @@ Variables de `.env`:
 | `SESSION_SECRET` | Secreto para firmar la cookie de sesión. Sin él se genera uno y se guarda en la base de datos. |
 | `LIBRARY_ROOTS` | Rutas absolutas permitidas para `POST /api/scan`, separadas por `:`. Sin esta variable el scan responde 403. |
 | `ARTWORK_DIR` | Carpeta donde se guardan las portadas de álbum. Por defecto `.data/artwork`. |
+| `DEMO_MODE` | `1` desactiva el login y deja la instancia en solo lectura (solo se guardan el estado del reproductor y el historial). Pensada para una demo pública; no la actives en tu instalación personal. |
 
 Escanear una carpeta (debe estar dentro de `LIBRARY_ROOTS`):
 
